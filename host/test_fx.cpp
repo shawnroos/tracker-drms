@@ -1,0 +1,86 @@
+#include "test_util.h"
+#include "drms_fx.h"
+using namespace drms;
+
+float tone(float filter,float hz,float drive=0) {
+  Channel c;
+  Slot p;
+  p.filter=filter;
+  c.Update(p,drive,true);
+  double sum=0;
+  for(int i=0;i<4410;++i) {
+    float x=.35f*std::sin(i*(6.2831853f*hz/44100));
+    float y=c.Process(x);
+    if(filter==.5f && drive==0) CHECK(x==y,"bypass");
+    if(i>=2205) sum+=y*y;
+  }
+  return std::sqrt(sum/2205);
+}
+int main() {
+  CHECK(tone(.1f,5000)<.015f,"low pass");
+  CHECK(tone(.9f,100)<.015f,"high pass");
+  float ref=tone(.5f,200);
+  for(float d:{.1f,.3f,.5f,.7f,.95f}) {
+    float ratio=tone(.5f,200,d)/ref;
+    CHECK(ratio>.708f&&ratio<1.413f,"drive %g: RMS ratio %g",d,ratio);
+  }
+  Channel c;
+  Slot s;
+  s.drive=0;
+  c.Update(s,1,true);
+  CHECK(c.Process(.7f)==.7f,"dry drive send");
+  for(float edge:{.33f,.66f}) {
+    float ratio=tone(.5f,200,edge+.001f)/tone(.5f,200,edge-.001f);
+    CHECK(std::fabs(20*std::log10(ratio))<1,"drive continuity");
+  }
+  float previous=1;
+  for(float amount:{.2f,.5f,.8f,1.f}) {
+    Compressor comp;
+    comp.Update(amount);
+    for(int i=0;i<4410;i++) comp.Detect(.85f);
+    CHECK(comp.reduction<previous,"gain reduction at %g",amount);
+    previous=comp.reduction;
+    CHECK(std::fabs(comp.Wet(500))<=1,"wet ceiling");
+  }
+  std::array<Slot,9> slots{};
+  slots[0].pan=-1;
+  slots[1].pan=1;
+  slots[0].squash=0;
+  SlotBlock in{};
+  in[0].fill(.85f);
+  in[1].fill(.02f);
+  Mixer mix,dry,solo;
+  Stereo a{},b{},h{};
+  for(int i=0;i<400;i++) {
+    mix.Render(in,slots,0,.7f,1,a);
+    dry.Render(in,slots,0,0,1,b);
+    auto hats=in;
+    hats[0]={};
+    solo.Render(hats,slots,0,.7f,1,h);
+  }
+  CHECK(a[0]==b[0] && a[0][0]==.85f,"dry kick unchanged");
+  CHECK(h[0][0]==0,"pan isolation");
+  CHECK(a[1][0]>0 && a[1][0]<.5f*h[1][0],"kick ducks wet hat");
+  slots[1].squash=0;
+  Mixer zero;
+  zero.Render(in,slots,0,1,1,a);
+  CHECK(a==b,"all dry sends");
+  auto instrument=std::make_unique<Instrument>();
+  for(float squash:{0.f,1.f}) {
+    instrument->squash=squash;
+    instrument->kit.Hit(60,127);
+    instrument->Render(a);
+    auto first=a;
+    int blocks=0;
+    while(instrument->Active() && ++blocks<50000) instrument->Render(a);
+    CHECK(blocks<50000,"sleep");
+    instrument->Render(a);
+    CHECK(a==Stereo{},"silent while idle");
+    instrument->kit.Hit(60,127);
+    instrument->Render(a);
+    CHECK(a==first,"wake");
+    instrument->Reset();
+  }
+  std::printf("FX: %d failures\n",g_failures);
+  return g_failures!=0;
+}

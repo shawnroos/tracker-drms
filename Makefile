@@ -147,10 +147,11 @@ $(BUILD)/host/test_%: $(ROOT)/host/test_%.cpp $(CORE_HDRS) $(HOST_MI_OBJS) $(ROO
 	@mkdir -p $(dir $@)
 	$(HOST_CXX) $(HOST_FLAGS) $< $(HOST_MI_OBJS) -o $@
 
-test: $(BUILD)/host/test_sources $(BUILD)/host/test_kit
+test: $(BUILD)/host/test_sources $(BUILD)/host/test_kit $(BUILD)/host/test_fx
 	sh $(ROOT)/tools/test_dependencies.sh
 	$(BUILD)/host/test_sources
 	$(BUILD)/host/test_kit
+	$(BUILD)/host/test_fx
 
 # ---------------------------------------------------------------------------
 # Verification against the firmware's loader
