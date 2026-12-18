@@ -98,7 +98,9 @@ def test():
     print(f'{len(defaults)}/{len(data)} catalogue rows pass')
     if errors:
         raise SystemExit('\n'.join(errors))
-    assert len(set(row[0] for row in data))==len(data)>=9
+    assert len(set(row[0] for row in data))==len(data)==100
+    for i,kind in enumerate(TYPES):
+        assert sum(int(row[1])==i for row in data)>=3, kind
 
 
 if __name__ == '__main__':

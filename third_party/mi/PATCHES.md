@@ -1,6 +1,11 @@
 # Local changes to upstream Plaits and stmlib
 
-All changes are needed because the Tracker renders at exactly 44,100 Hz, while the Plaits
+DRMS also changes `plaits/dsp/speech/lpc_speech_synth.h`: a non-interpolated
+consonant used to read the following frame even with zero blend. The last
+phoneme has no following frame. ASan caught this in the vocal corner sweep;
+non-interpolated playback now passes the current frame twice.
+
+The rate changes below are needed because the Tracker renders at exactly 44,100 Hz, while the Plaits
 module runs at a nominal 48 kHz (47,872.34 Hz real). Everything else is upstream code at the
 commits named in `NOTICE.md`.
 

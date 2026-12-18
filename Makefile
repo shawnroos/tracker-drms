@@ -139,7 +139,9 @@ HOST_MI_OBJS := $(patsubst $(MI)/%.cc,$(BUILD)/host/mi/%.o,$(MI_SRCS))
 
 $(BUILD)/host/mi/%.o: $(MI)/%.cc $(ROOT)/Makefile
 	@mkdir -p $(dir $@)
-	$(HOST_CXX) $(HOST_FLAGS) -w -c $< -o $@
+	$(HOST_CXX) $(HOST_FLAGS) -MD -MP -w -c $< -o $@
+
+-include $(HOST_MI_OBJS:.o=.d)
 
 CORE_HDRS := $(wildcard $(ROOT)/src/drms_*.h) $(ROOT)/host/test_util.h
 
