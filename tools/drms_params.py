@@ -1,4 +1,5 @@
 """Stored parameter contract, independent of the C++ metadata builder."""
+MODELS = range(7)
 SOUNDS = (0, 5, 1, 1, 5, 6, 3, 4, 2)
 FIELDS = ('Sound', 'Knob A', 'Knob B', 'Tune', 'Attack', 'Decay', 'Level', 'Pan', 'Filter', 'Chokes')
 GOLDEN_PARAMS = []

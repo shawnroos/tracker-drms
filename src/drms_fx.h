@@ -9,6 +9,7 @@ inline float Limit(float x) { return std::clamp(x,-1.f,1.f); }
 
 struct Channel {
   float left=0,right=0,send=0;
+  float lastPan=2,panL=0,panR=0;
   float drive=0,amount=0,filter=.5f;
   float low=0,band=0,g=0,h=1,wet=0;
   void Update(const Slot& slot,float master,bool first) {
@@ -16,12 +17,18 @@ struct Channel {
     auto move=[rate](float& value,float target) {
       value=std::fabs(target-value)<.00001f ? target : Blend(value,target,rate);
     };
-    const float angle=(slot.pan+1)*.785398163f;
-    move(left,slot.pan==1 ? 0 : slot.level*std::cos(angle));
-    move(right,slot.pan==-1 ? 0 : slot.level*std::sin(angle));
+    if(lastPan!=slot.pan) {
+      lastPan=slot.pan;
+      const float angle=(slot.pan+1)*.785398163f;
+      panL=slot.pan==1 ? 0 : std::cos(angle);
+      panR=slot.pan==-1 ? 0 : std::sin(angle);
+    }
+    move(left,slot.level*panL);
+    move(right,slot.level*panR);
     move(send,slot.squash);
     move(amount,slot.drive);
     move(drive,master);
+    if(filter==slot.filter) return;
     move(filter,slot.filter);
     const float depth=std::clamp((std::fabs(filter-.5f)-.03f)/.47f,0.f,1.f);
     wet=std::min(1.f,depth*10);
@@ -55,7 +62,10 @@ struct Channel {
 
 struct Compressor {
   float reduction=1,threshold=1,attack=0,release=0,makeup=1,strength=0;
+  float last=-1;
   void Update(float x) {
+    if(last==x) return;
+    last=x;
     threshold=.6f*std::pow(2.f,-6*x);
     attack=.002f+.08f*x*x*x;
     release=.00016f+.0008f*x;
@@ -88,6 +98,7 @@ struct Mixer {
       float dryL=0,dryR=0,wetL=0,wetR=0;
       for(int j=0;j<9;j++) {
         auto& c=channels[j];
+        if(in[j][i]==0 && c.low==0 && c.band==0) continue;
         float x=c.Process(in[j][i]);
         float l=x*c.left,r=x*c.right;
         if(squash && c.send) {

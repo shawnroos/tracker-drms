@@ -169,7 +169,7 @@ FACTORY_PATCHES := $(TRACKER_CE)/sd-card/System/Synths/Patches
 # spike against the pinned firmware. Later units add the metadata, CPU and patch
 # checks to the emulator run.
 $(BUILD)/emu.json: $(BUILD)/DRMS.psyn $(BUILD)/sdk/OXIDE.psyn $(VENV)/.ready \
-                   $(ROOT)/tools/psyn_check.py $(ROOT)/tools/psyn_emu.py $(ROOT)/tools/drms_params.py
+                   $(ROOT)/tools/psyn_check.py $(ROOT)/tools/psyn_emu.py $(ROOT)/tools/drms_params.py $(ROOT)/tools/drms_gate.py
 	$(PYTHON) $(ROOT)/tools/psyn_check.py --psyn $(BUILD)/DRMS.psyn \
 	  --elf $(BUILD)/DRMS.elf --map $(BUILD)/DRMS.map --tracker-ce $(TRACKER_CE) \
 	  --toolchain $(TOOLCHAIN) --reference-elf $(BUILD)/sdk/OXIDE.elf \

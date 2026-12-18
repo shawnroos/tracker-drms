@@ -1269,6 +1269,13 @@ def run_drms(path, report, json_out=None):
     m.plugin("randomize_patch", [m.host_patch, 1234])
     report.check({p for p,_,_,_ in m.patch_sets} == {10*i+j for i in range(9) for j in (1,2)}
                  and all(has and 0<=x<=1 for _,has,x,_ in m.patch_sets), "randomizer only changes axes")
+    from drms_gate import measure, LIMIT
+    results, stack = measure(m, voice, drms_params.MODELS)
+    peak = max(row[2] for row in results)
+    limit = min(LIMIT, float(os.environ.get("DRMS_TEST_LIMIT", LIMIT)))
+    report.check(0 < peak < limit, f"CPU peak {peak} instructions below {limit:.1f}")
+    report.check(0 < stack < 8192, f"stack high-water {stack} bytes")
+    report.check(m.arena.peak < ARENA_SIZE//4, f"arena peak {m.arena.peak} bytes below 25%")
     m.destroy_voice(voice)
     report.check(not m.violations, "no host-callback or memory violations", "; ".join(m.violations[:3]))
     report.info("image %d bytes (code %d, rodata %d, data %d, bss %d); arena in use after metadata and one voice: %d (peak %d)"
@@ -1277,7 +1284,8 @@ def run_drms(path, report, json_out=None):
     if json_out:
         with open(json_out, "w") as f:
             json.dump({"header": {"code_name": h.code_name, "type_id": h.type_id_wave,
-                                  "voices": h.max_voices}}, f, indent=1)
+                                  "voices": h.max_voices}, "cpu": results, "stack": stack,
+                       "arena_peak": m.arena.peak}, f, indent=1)
 
 
 def main():
