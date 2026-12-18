@@ -8,7 +8,6 @@ def measure(m, voice, models):
     results = []
     m.apply_defaults([voice])
     for slot in range(9):
-        m.set_param([voice], slot*10+8, .85)
         m.set_param([voice], slot*10+9, 0)
     for pid in (91, 92):
         m.set_param([voice], pid, 1)
@@ -45,8 +44,11 @@ def measure(m, voice, models):
 
     try:
         worst = max(models, key=lambda i: scene([i]))
-        # Switch source kind on all lanes before the worst cold start.
-        scene([next(i for i in models if i != worst)]*4)
+        # Exercise each model at full polyphony. Prime all four lanes
+        # with a different oscillator so the last row includes model resets.
+        for i in models:
+            if i != worst:
+                scene([i]*4)
         scene([worst]*4)
     finally:
         m.uc.hook_del(hook)

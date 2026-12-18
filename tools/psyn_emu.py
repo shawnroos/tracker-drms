@@ -1269,6 +1269,13 @@ def run_drms(path, report, json_out=None):
     m.plugin("randomize_patch", [m.host_patch, 1234])
     report.check({p for p,_,_,_ in m.patch_sets} == {10*i+j for i in range(9) for j in (1,2)}
                  and all(has and 0<=x<=1 for _,has,x,_ in m.patch_sets), "randomizer only changes axes")
+    m.audio("voice_reset", [voice])
+    for pid,spec in m.metadata["params"].items():
+        m.set_param([voice], pid, spec["max"])
+    m.note_on(voice, 72, 127)
+    left, right = m.render(voice)
+    report.check(all(math.isfinite(x) for x in left+right) and any(right),
+                 "all 112 controls changed before one render")
     from drms_gate import measure, LIMIT
     results, stack = measure(m, voice, drms_params.MODELS)
     peak = max(row[2] for row in results)
@@ -1276,11 +1283,12 @@ def run_drms(path, report, json_out=None):
     report.check(0 < peak < limit, f"CPU peak {peak} instructions below {limit:.1f}")
     report.check(0 < stack < 8192, f"stack high-water {stack} bytes")
     report.check(m.arena.peak < ARENA_SIZE//4, f"arena peak {m.arena.peak} bytes below 25%")
+    live_bytes = m.arena.used()
     m.destroy_voice(voice)
     report.check(not m.violations, "no host-callback or memory violations", "; ".join(m.violations[:3]))
     report.info("image %d bytes (code %d, rodata %d, data %d, bss %d); arena in use after metadata and one voice: %d (peak %d)"
                 % (h.loaded_size, h.code_size, h.rodata_size, h.data_size, h.bss_size,
-                   m.arena.used(), m.arena.peak))
+                   live_bytes, m.arena.peak))
     if json_out:
         with open(json_out, "w") as f:
             json.dump({"header": {"code_name": h.code_name, "type_id": h.type_id_wave,

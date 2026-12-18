@@ -1,6 +1,6 @@
 # DRMS: a percussion engine for Polyend Tracker CE (requirements)
 
-Name **DRMS**: code name `DRMS`, display name `DRMS`, patch folder `DRMS`, file `DRMS.psyn`. Status: brainstorm settled, nothing built.
+Name **DRMS**: code name `DRMS`, display name `DRMS`, patch folder `DRMS`, file `DRMS.psyn`. Status: desktop candidate. See [verification and remaining device checks](../REPORT.md).
 
 ## What it is
 

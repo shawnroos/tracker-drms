@@ -168,9 +168,7 @@ BASELINES := $(sort $(wildcard $(TRACKER_CE)/synth/prebuilt/*.psyn)) \
              $(BUILD)/sdk/CHIP.psyn $(BUILD)/sdk/OXIDE.psyn
 FACTORY_PATCHES := $(TRACKER_CE)/sd-card/System/Synths/Patches
 
-# 1. static checks  2. run the binary like the device would  3. the voice-routing
-# spike against the pinned firmware. Later units add the metadata, CPU and patch
-# checks to the emulator run.
+# Static loader checks and execution of the actual ARM binary.
 $(BUILD)/emu.json: $(BUILD)/DRMS.psyn $(BUILD)/sdk/OXIDE.psyn $(VENV)/.ready \
                    $(ROOT)/tools/psyn_check.py $(ROOT)/tools/psyn_emu.py $(ROOT)/tools/drms_params.py $(ROOT)/tools/drms_gate.py
 	$(PYTHON) $(ROOT)/tools/psyn_check.py --psyn $(BUILD)/DRMS.psyn \
@@ -204,6 +202,15 @@ audition: icons patches
 
 check: patches
 	CE=$(TRACKER_CE) sh $(ROOT)/spike/voice_routing/run.sh
+
+.PHONY: release verify mutants
+release: check
+	$(VENV_PY) $(ROOT)/tools/make_release.py
+
+verify: all test audition release
+
+mutants: $(VENV)/.ready $(BUILD)/DRMS.psyn $(HOST_MI_OBJS)
+	HOST_CXX="$(HOST_CXX)" $(VENV_PY) $(ROOT)/tools/mutants.py
 
 clean:
 	rm -rf $(BUILD)

@@ -62,8 +62,11 @@ class Kit {
     }
     void Render(const Slot& settings,Block& dst) {
       if(a!=settings.a || b!=settings.b) {
-        a+=.053f*(settings.a-a);
-        b+=.053f*(settings.b-b);
+        auto smooth=[](float x, float target) {
+          return std::fabs(target-x)<1e-5f ? target : x+.053f*(target-x);
+        };
+        a=smooth(a,settings.a);
+        b=smooth(b,settings.b);
         engine.SetKnobs(a,b);
       }
       Block samples;

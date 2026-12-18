@@ -43,7 +43,9 @@ struct Channel {
     if(drive && amount) {
       const float tape=x*1.22f/(1+.8f*std::fabs(x));
       const float grit=Limit((2+drive*2)*x)*.35f;
-      const float fuzz=Limit(18*x)*.25f;
+      // A cubic knee keeps low-level tails from becoming a square wave.
+      const float u=12.5f*x;
+      const float fuzz=Limit(u*(.08f+.92f*u*u))*.25f;
       const float warm=Blend(x,tape,std::min(1.f,drive*4));
       const float crunch=Blend(warm,grit,std::clamp((drive-.29f)/.08f,0.f,1.f));
       const float shaped=Blend(crunch,fuzz,std::clamp((drive-.62f)/.38f,0.f,1.f));

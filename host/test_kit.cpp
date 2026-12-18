@@ -127,6 +127,13 @@ int main() {
   k.Hit(60,127);
   run(16);
   CHECK(out!=tail,"new sound on next hit");
+  Engine snare;
+  StrikeInput reference;
+  reference.knob_a=reference.knob_b=.5f;
+  snare.Strike(kRecipes[1],reference);
+  Block expected;
+  for(int i=0;i<8;i++) snare.RenderBlock(expected.data());
+  CHECK(out[0]==expected,"selected recipe after retrigger");
   CHECK(std::abs(HitGain(40)-0.09920f)<0.0001f && HitGain(127)==1,"velocity curve");
   CHECK(HitGain(1)>0.031 && HitGain(1)<0.032,"velocity floor");
   run(30000);

@@ -16,7 +16,34 @@ float tone(float filter,float hz,float drive=0) {
   }
   return std::sqrt(sum/2205);
 }
+void CheckDriveOnHit(int sound) {
+  auto engine=std::make_unique<Engine>();
+  StrikeInput hit;
+  hit.knob_a=hit.knob_b=.5f;
+  engine->Strike(kRecipes[sound],hit);
+  std::vector<float> samples;
+  Block block;
+  while(!engine->Silent() && samples.size()<441000) {
+    engine->RenderBlock(block.data());
+    samples.insert(samples.end(),block.begin(),block.end());
+  }
+  for(float amount:{.1f,.3f,.5f,.7f,.95f,1.f}) {
+    Channel c;
+    c.Update(Slot{},amount,true);
+    double in=0,out=0;
+    for(float x:samples) {
+      float y=c.Process(x);
+      in+=x*x;
+      out+=y*y;
+    }
+    double db=10*std::log10(out/in);
+    CHECK(std::fabs(db)<3,"%s: Drive %g changes RMS by %.2f dB",kRecipes[sound].name,amount,db);
+  }
+}
+
 int main() {
+  CheckDriveOnHit(0);
+  CheckDriveOnHit(2);
   CHECK(tone(.1f,5000)<.015f,"low pass");
   CHECK(tone(.9f,100)<.015f,"high pass");
   float ref=tone(.5f,200);

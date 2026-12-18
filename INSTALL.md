@@ -1,0 +1,50 @@
+# DRMS 0.1.0 · Tracker+ and Tracker Mini
+
+**Desktop-tested candidate for Tracker Community Edition 1.1.1.** Not yet tested on hardware or approved by ear. No firmware changes or samples are required. Back up the card, power down the Tracker and start at low volume.
+
+## Install
+
+Check the SD card's root before copying. CE uses **System** first and falls back to **.system** only when System is absent. If neither contains your CE files, stop and set up CE first.
+
+- **System card:** Merge the archive's System folder into the existing System folder. Do not replace the folder. Or, from the directory containing the zip, set CARD to the mounted card and run:
+
+```sh
+CARD=/Volumes/TRACKER
+unzip -n DRMS-0.1.0.zip 'System/*' -d "$CARD"
+```
+
+- **Hidden .system only:** Extract the zip on your computer, not on the card. Copy `System/Synths/DRMS.psyn` to `.system/Synths/` and the five files in `System/Synths/Patches/DRMS/` to `.system/Synths/Patches/DRMS/`. Create only the DRMS patch folder if needed. **Do not create System**: it would hide the files CE already uses.
+
+Eject the card, insert it and start the Tracker. Select DRMS as a synth engine. Init Patch is the 808. The five patches are 808, 909, 606, Metal and Texture. If another plugin already uses type 701, remove that conflict before installing.
+
+## Play
+
+| MIDI | Slot | Init sound |
+|---|---:|---|
+| 60–61 | 1 | Kick |
+| 62–63 | 2 | Snare |
+| 64 | 3 | Closed hat |
+| 65–66 | 4 | Open hat |
+| 67–68 | 5 | Clap |
+| 69–70 | 6 | Cowbell |
+| 71 | 7 | Cymbal |
+| 72 | 8 | Rim shot |
+| 0–59 and 73–127 | 9 | Pitched tom |
+
+Use MIDI numbers: the Tracker may label middle C as C5 instead of C4. Slot 9 transposes relative to MIDI 60. The other slots ignore pitch differences between keys in the same row. Notes are one-shots. Note-off does not stop a sound.
+
+The kit uses one firmware voice and plays four hits at once. A fifth hit replaces the quietest, protecting recent attacks when possible. Repeating a slot or the same pitched note retriggers it. Set Chokes on the slot that should stop another. The two hats stop each other. When both arrive together, the last wins.
+
+Open a Slot tile and select Sound. The Knob A and B values show their current functions. After changing Sound, turn a knob or reopen the tile if the value text is stale. Tune is in semitones, Attack in milliseconds and Decay in percent. Decay 50% is the recipe's normal length. Filter is low-pass left, off at centre, high-pass right. Velocity sets hit gain directly.
+
+Voice holds Decay Scale, Squash, Drive, Volume, the nine sends for each effect and the firmware's Voice Sleep switch. The compressor hears dry slots too. To duck the hats without compressing the kick, turn up Squash and set Squash 1 to zero. M1–M6 control Decay Scale, Squash, Drive, Slot 1 A, Slot 2 A and Slot 3 Filter. There is no Velocity tile. Custom icons appear in the listening desk, not on the device.
+
+## Update or remove
+
+Back up your patches. An update replaces the five factory names, so rename personal versions first. On a **System** card only, with CARD set as above:
+
+```sh
+unzip -o DRMS-0.1.0.zip 'System/*' -d "$CARD"
+```
+
+On a hidden card repeat the manual copy, replacing only the matching files. To uninstall, back up projects and patches that rely on DRMS, then remove only DRMS.psyn and the five supplied .patch files from the active synth directory. Leave your own patches and other engines alone.
