@@ -215,85 +215,85 @@ constexpr size_t CStrLen(const char* s) {
 
 #define DRMS_KNOB(axis_name, ...) Knob{axis_name, {__VA_ARGS__}}
 
-inline constexpr Recipe kSeeds[] = {
-    {"Analog Kick", SoundType::kKick, SourceKind::kDrum,
+namespace seed {
+inline constexpr Recipe AnalogKick{"Analog Kick", SoundType::kKick, SourceKind::kDrum,
      static_cast<uint8_t>(DrumModel::kAnalogBass), 33.0f,
      {0.35f, 0.5f, 0.3f, 0.0f, 0, 0, 0, 0},
      DRMS_KNOB("Punch", KnobTarget{val::kAnalogBassAttackFm, 0.0f, 1.0f, 1.0f},
                KnobTarget{val::kAnalogBassSelfFm, 0.0f, 0.4f, 2.0f}),
      DRMS_KNOB("Click", KnobTarget{val::kDrumTone, 0.1f, 0.8f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 0.2f, 0.9f, 1.0f, val::kDrumDecay},
+     12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 0.2f, 0.9f, 1.0f, val::kDrumDecay};
 
-    {"Analog Snare", SoundType::kSnare, SourceKind::kDrum,
+inline constexpr Recipe AnalogSnare{"Analog Snare", SoundType::kSnare, SourceKind::kDrum,
      static_cast<uint8_t>(DrumModel::kAnalogSnare), 51.f,
      {.5f,.5f,.5f},
      DRMS_KNOB("Snap", KnobTarget{val::kSnareSnappy,.1f,.95f,1.f}),
      DRMS_KNOB("Shell", KnobTarget{val::kDrumTone,.05f,.95f,1.f}),
-     9.f, 14.f, 0.f, 16.f, 2.f, .07f, .72f, 1.f, val::kDrumDecay},
+     9.f, 14.f, 0.f, 16.f, 2.f, .07f, .72f, 1.f, val::kDrumDecay};
 
-    {"Closed Hat", SoundType::kHat, SourceKind::kDrum,
+inline constexpr Recipe ClosedHat{"Closed Hat", SoundType::kHat, SourceKind::kDrum,
      static_cast<uint8_t>(DrumModel::kHatSquare), 58.0f,
      {0.6f, 0.3f, 0.2f, 0, 0, 0, 0, 0},
      DRMS_KNOB("Noise", KnobTarget{val::kHatNoisiness, 0.03f, 1.0f, 0.5f}),
      DRMS_KNOB("Tone", KnobTarget{val::kDrumTone, 0.3f, 0.9f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 10.0f, 2.0f, 0.01f, 0.32f, 1.0f, val::kDrumDecay},
+     12.0f, 12.0f, 0.0f, 10.0f, 2.0f, 0.01f, 0.32f, 1.0f, val::kDrumDecay};
 
-    {"Open Hat", SoundType::kOpenHat, SourceKind::kDrum,
+inline constexpr Recipe OpenHat{"Open Hat", SoundType::kOpenHat, SourceKind::kDrum,
      static_cast<uint8_t>(DrumModel::kHatSquare), 58.0f,
      {0.6f, 0.3f, 0.2f, 0, 0, 0, 0, 0},
      DRMS_KNOB("Noise", KnobTarget{val::kHatNoisiness, 0.03f, 1.0f, 0.5f}),
      DRMS_KNOB("Tone", KnobTarget{val::kDrumTone, 0.3f, 0.9f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 10.0f, 2.0f, 0.3f, 0.83f, 1.0f, val::kDrumDecay},
+     12.0f, 12.0f, 0.0f, 10.0f, 2.0f, 0.3f, 0.83f, 1.0f, val::kDrumDecay};
 
-    {"Clap", SoundType::kClap, SourceKind::kGenerator,
+inline constexpr Recipe Clap{"Clap", SoundType::kClap, SourceKind::kGenerator,
      static_cast<uint8_t>(GenModel::kClap), 60.0f,
      {1100.0f, 2.0f, 10.0f, 150.0f, 4.0f, 12.0f, 0.5f, 0},
      DRMS_KNOB("Spread", KnobTarget{val::kClapSpacing, 7.0f, 14.0f, 1.0f}),
      DRMS_KNOB("Tone", KnobTarget{val::kClapFreq, 800.0f, 2000.0f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 80.0f, 500.0f, 1.0f, val::kClapTail},
+     12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 80.0f, 500.0f, 1.0f, val::kClapTail};
 
-    {"Cowbell", SoundType::kCowbell, SourceKind::kGenerator,
+inline constexpr Recipe Cowbell{"Cowbell", SoundType::kCowbell, SourceKind::kGenerator,
      static_cast<uint8_t>(GenModel::kCowbell), 60.0f,
      {540.0f, 800.0f, 1500.0f, 0.8f, 80.0f, 300.0f, 0.25f, 0},
      DRMS_KNOB("Tone", KnobTarget{val::kCowbellFilter, 1000.0f, 2200.0f, 1.0f}),
      DRMS_KNOB("Detune", KnobTarget{val::kCowbellFreqA, 540.0f, 360.0f, 1.0f},
                KnobTarget{val::kCowbellFreqB, 800.0f, 1240.0f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 100.0f, 800.0f, 1.0f, val::kCowbellSlow},
+     12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 100.0f, 800.0f, 1.0f, val::kCowbellSlow};
 
-    {"Bronze Cymbal", SoundType::kCymbal, SourceKind::kDrum,
+inline constexpr Recipe BronzeCymbal{"Bronze Cymbal", SoundType::kCymbal, SourceKind::kDrum,
      static_cast<uint8_t>(DrumModel::kHatRingMod), 49.0f,
      {0.6f, 0.3f, 0.2f, 0, 0, 0, 0, 0},
      DRMS_KNOB("Noise", KnobTarget{val::kHatNoisiness, 0.03f, 1.0f, 0.5f}),
      DRMS_KNOB("Tone", KnobTarget{val::kDrumTone, 0.3f, 0.9f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 10.0f, 2.0f, 0.55f, 0.96f, 1.0f, val::kDrumDecay},
+     12.0f, 12.0f, 0.0f, 10.0f, 2.0f, 0.55f, 0.96f, 1.0f, val::kDrumDecay};
 
-    {"Rim Shot", SoundType::kRim, SourceKind::kVoice, 10, 76.0f,
+inline constexpr Recipe RimShot{"Rim Shot", SoundType::kRim, SourceKind::kVoice, 10, 76.0f,
      {0.3f, 0.5f, 0.3f, 0.6f, 0.4f, 0.0f, 0.5f, 0.5f},
      DRMS_KNOB("Ratio", KnobTarget{val::kVoiceHarmonics, 0.1f, 0.7f, 1.0f}),
      DRMS_KNOB("Index", KnobTarget{val::kVoiceTimbre, 0.2f, 0.8f, 1.0f},
                KnobTarget{val::kVoiceTimbreEnv, 0.2f, 0.7f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 18.0f, 140.0f, 2.0f, -1},
+     12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 18.0f, 140.0f, 2.0f, -1};
 
-    {"Floor Tom", SoundType::kTom, SourceKind::kDrum,
+inline constexpr Recipe FloorTom{"Floor Tom", SoundType::kTom, SourceKind::kDrum,
      static_cast<uint8_t>(DrumModel::kAnalogBass), 45.0f,
      {0.2f, 0.45f, 0.0f, 0.0f, 0, 0, 0, 0},
      DRMS_KNOB("Punch", KnobTarget{val::kAnalogBassAttackFm, 0.0f, 0.5f, 1.0f}),
      DRMS_KNOB("Tone", KnobTarget{val::kDrumTone, 0.1f, 0.7f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 0.15f, 0.8f, 1.0f, val::kDrumDecay},
+     12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 0.15f, 0.8f, 1.0f, val::kDrumDecay};
 
-    {"Wood Block", SoundType::kRim, SourceKind::kVoice, 20, 60.0f,
+inline constexpr Recipe WoodBlock{"Wood Block", SoundType::kRim, SourceKind::kVoice, 20, 60.0f,
      {0.35f, 0.6f, 0.4f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f},
      DRMS_KNOB("Struct", KnobTarget{val::kVoiceHarmonics, 0.1f, 0.9f, 1.0f}),
      DRMS_KNOB("Bright", KnobTarget{val::kVoiceTimbre, 0.2f, 0.9f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 0.02f, 0.5f, 1.0f, val::kVoiceMorph},
+     12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 0.02f, 0.5f, 1.0f, val::kVoiceMorph};
 
-    {"FM Zap", SoundType::kZap, SourceKind::kVoice, 10, 48.0f,
+inline constexpr Recipe FmZap{"FM Zap", SoundType::kZap, SourceKind::kVoice, 10, 48.0f,
      {0.3f, 0.5f, 0.3f, 0.6f, 0.4f, 0.0f, 0.5f, 0.5f},
      DRMS_KNOB("Ratio", KnobTarget{val::kVoiceHarmonics, 0.1f, 0.7f, 1.0f}),
      DRMS_KNOB("Index", KnobTarget{val::kVoiceTimbre, 0.2f, 0.8f, 1.0f},
                KnobTarget{val::kVoiceTimbreEnv, 0.2f, 0.7f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 40.0f, 600.0f, 2.0f, -1},
-};
+     12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 40.0f, 600.0f, 2.0f, -1};
+} // namespace seed
 
 #undef DRMS_KNOB
 
@@ -302,9 +302,8 @@ using T = SoundType;
 
 // Variations keep the playing technique of a seed but reshape its axes,
 // tuning and decay. The table below is evaluated entirely at compile time.
-constexpr Recipe Variation(int seed, const char* name, T type, float pitch,
+constexpr Recipe Variation(Recipe r, const char* name, T type, float pitch,
                            float length, float shape, float color) {
-  Recipe r=kSeeds[seed];
   for(int i=0;i<=kMaxSoundName;++i) {
     r.name[i]=name[i];
     if(!name[i]) break;
@@ -317,23 +316,31 @@ constexpr Recipe Variation(int seed, const char* name, T type, float pitch,
   r.attack_max*=length;
   for(auto& t:r.knob_a.target) t.curve*=shape;
   for(auto& t:r.knob_b.target) t.curve*=color;
-  if(seed==4) {
-    r.base[val::kClapBursts]=shape<.8f ? 2 : shape<1.2f ? 3 : 4;
-    r.base[val::kClapBurstDecay]=6+5*color;
-  }
-  if(seed==5) {
-    const float ratio=pitch/60;
-    for(auto& t:r.knob_b.target) {
-      t.from*=ratio;
-      t.to*=ratio;
-    }
+  return r;
+}
+
+constexpr Recipe Clap(const char* name, T type, float pitch, float length,
+                      float shape, float color) {
+  Recipe r=Variation(seed::Clap,name,type,pitch,length,shape,color);
+  r.base[val::kClapBursts]=shape<.8f ? 2 : shape<1.2f ? 3 : 4;
+  r.base[val::kClapBurstDecay]=6+5*color;
+  return r;
+}
+
+constexpr Recipe Cowbell(const char* name, T type, float pitch, float length,
+                         float shape, float color) {
+  Recipe r=Variation(seed::Cowbell,name,type,pitch,length,shape,color);
+  const float ratio=pitch/seed::Cowbell.home_pitch;
+  for(auto& target:r.knob_b.target) {
+    target.from*=ratio;
+    target.to*=ratio;
   }
   return r;
 }
 
 constexpr Recipe Tone(const char* name,T type,float pitch,float ms,
                       float ratio,float index,float drop,float sweep) {
-  Recipe r=Variation(10,name,type,pitch,ms/180,ratio,index);
+  Recipe r=Variation(seed::FmZap,name,type,pitch,ms/180,ratio,index);
   r.base[val::kVoicePitchEnv]=drop;
   r.base[val::kVoiceMorph]=sweep;
   r.knob_b.target[1].to=sweep;
@@ -342,7 +349,7 @@ constexpr Recipe Tone(const char* name,T type,float pitch,float ms,
 }
 
 constexpr Recipe Vowel(const char* name,float pitch,float length,float bank,float bend) {
-  Recipe r=Variation(10,name,T::kVocal,pitch,length,1,1);
+  Recipe r=Variation(seed::FmZap,name,T::kVocal,pitch,length,1,1);
   r.model=15;
   r.base[val::kVoiceHarmonics]=bank;
   r.base[val::kVoicePitchEnv]=bend;
@@ -352,71 +359,72 @@ constexpr Recipe Vowel(const char* name,float pitch,float length,float bank,floa
 }
 
 inline constexpr Recipe kRecipes[] = {
-  kSeeds[0],kSeeds[1],kSeeds[2],kSeeds[3],kSeeds[4],kSeeds[5],kSeeds[6],kSeeds[7],kSeeds[8],
-  kSeeds[9],kSeeds[10],
+  seed::AnalogKick,seed::AnalogSnare,seed::ClosedHat,seed::OpenHat,
+  seed::Clap,seed::Cowbell,seed::BronzeCymbal,seed::RimShot,seed::FloorTom,
+  seed::WoodBlock,seed::FmZap,
 
-  Variation(0,"Warehouse",T::kKick,29,1.2,.6,.55),
-  Variation(0,"Paper Kick",T::kKick,43,.45,2,1.8),
-  Variation(0,"Subway",T::kKick,24,1.45,2.3,2.1),
-  Variation(0,"Rubber Boot",T::kKick,38,.8,.45,1.6),
-  Variation(0,"Dry Six",T::kKick,35,.53,1.55,.7),
-  Variation(0,"Nine Punch",T::kKick,31,1,.36,.4),
-  Variation(0,"Tight Room",T::kKick,40,.65,.8,2.2),
+  Variation(seed::AnalogKick,"Warehouse",T::kKick,29,1.2,.6,.55),
+  Variation(seed::AnalogKick,"Paper Kick",T::kKick,43,.45,2,1.8),
+  Variation(seed::AnalogKick,"Subway",T::kKick,24,1.45,2.3,2.1),
+  Variation(seed::AnalogKick,"Rubber Boot",T::kKick,38,.8,.45,1.6),
+  Variation(seed::AnalogKick,"Dry Six",T::kKick,35,.53,1.55,.7),
+  Variation(seed::AnalogKick,"Nine Punch",T::kKick,31,1,.36,.4),
+  Variation(seed::AnalogKick,"Tight Room",T::kKick,40,.65,.8,2.2),
   Tone("Laser Kick",T::kKick,31,290,2,2,.87,.32),
 
-  Variation(1,"Wire Snare",T::kSnare,55,1.15,.4,1.8),
-  Variation(1,"Tin Snare",T::kSnare,61,.6,2.4,.5),
-  Variation(1,"March",T::kSnare,49,.85,2.1,1.8),
-  Variation(1,"Brush",T::kSnare,47,1.06,.65,1.4),
-  Variation(1,"Nine Snare",T::kSnare,53,.68,.87,1.2),
-  Variation(1,"Six Snare",T::kSnare,57,.52,1.25,1.6),
-  Variation(4,"Double Slap",T::kClap,60,.65,.6,1.9),
-  Variation(4,"Bleachers",T::kClap,60,1.7,1.65,.6),
-  Variation(4,"Palm",T::kClap,60,.45,1.15,.4),
-  Variation(4,"Tile Room",T::kClap,60,1.2,.85,2),
-  Variation(4,"Snap Back",T::kClap,60,.55,2.2,1.2),
+  Variation(seed::AnalogSnare,"Wire Snare",T::kSnare,55,1.15,.4,1.8),
+  Variation(seed::AnalogSnare,"Tin Snare",T::kSnare,61,.6,2.4,.5),
+  Variation(seed::AnalogSnare,"March",T::kSnare,49,.85,2.1,1.8),
+  Variation(seed::AnalogSnare,"Brush",T::kSnare,47,1.06,.65,1.4),
+  Variation(seed::AnalogSnare,"Nine Snare",T::kSnare,53,.68,.87,1.2),
+  Variation(seed::AnalogSnare,"Six Snare",T::kSnare,57,.52,1.25,1.6),
+  Clap("Double Slap",T::kClap,60,.65,.6,1.9),
+  Clap("Bleachers",T::kClap,60,1.7,1.65,.6),
+  Clap("Palm",T::kClap,60,.45,1.15,.4),
+  Clap("Tile Room",T::kClap,60,1.2,.85,2),
+  Clap("Snap Back",T::kClap,60,.55,2.2,1.2),
   Tone("Clave",T::kRim,82,55,2,1.6,.07,.5),
   Tone("Cross Stick",T::kRim,68,72,1.8,2.5,.31,.1),
   Tone("Plywood",T::kRim,63,95,.6,.85,.15,.4),
 
-  Variation(2,"Nine Tick",T::kHat,64,.72,.6,.55),
-  Variation(2,"Six Tick",T::kHat,53,.88,1.6,1.7),
-  Variation(2,"Pin Hat",T::kHat,73,.52,.48,.8),
-  Variation(2,"Dust Hat",T::kHat,44,1.3,.85,2.3),
-  Variation(2,"Glass Hat",T::kHat,69,1.5,1.55,.45),
-  Variation(3,"Nine Open",T::kOpenHat,62,1.1,.62,.6),
-  Variation(3,"Six Open",T::kOpenHat,51,.87,1.65,1.8),
-  Variation(3,"Steam",T::kOpenHat,45,1.32,.45,2.2),
-  Variation(3,"Loose Pedal",T::kOpenHat,67,.76,1.8,.8),
-  Variation(6,"Crash",T::kCymbal,45,1.1,.7,.45),
-  Variation(6,"China",T::kCymbal,56,.88,1.45,1.7),
-  Variation(6,"Splash",T::kCymbal,68,.69,1.3,.5),
-  Variation(6,"Trash Lid",T::kCymbal,37,.78,.5,2),
-  Variation(6,"Sand Ride",T::kRide,54,1.3,.5,1.2),
-  Variation(6,"Steel Ride",T::kRide,66,1.2,1.8,.6),
-  Variation(6,"Flat Ride",T::kRide,59,.72,1.9,1.85),
-  Variation(6,"Dark Ride",T::kRide,41,1.2,1.1,2.5),
+  Variation(seed::ClosedHat,"Nine Tick",T::kHat,64,.72,.6,.55),
+  Variation(seed::ClosedHat,"Six Tick",T::kHat,53,.88,1.6,1.7),
+  Variation(seed::ClosedHat,"Pin Hat",T::kHat,73,.52,.48,.8),
+  Variation(seed::ClosedHat,"Dust Hat",T::kHat,44,1.3,.85,2.3),
+  Variation(seed::ClosedHat,"Glass Hat",T::kHat,69,1.5,1.55,.45),
+  Variation(seed::OpenHat,"Nine Open",T::kOpenHat,62,1.1,.62,.6),
+  Variation(seed::OpenHat,"Six Open",T::kOpenHat,51,.87,1.65,1.8),
+  Variation(seed::OpenHat,"Steam",T::kOpenHat,45,1.32,.45,2.2),
+  Variation(seed::OpenHat,"Loose Pedal",T::kOpenHat,67,.76,1.8,.8),
+  Variation(seed::BronzeCymbal,"Crash",T::kCymbal,45,1.1,.7,.45),
+  Variation(seed::BronzeCymbal,"China",T::kCymbal,56,.88,1.45,1.7),
+  Variation(seed::BronzeCymbal,"Splash",T::kCymbal,68,.69,1.3,.5),
+  Variation(seed::BronzeCymbal,"Trash Lid",T::kCymbal,37,.78,.5,2),
+  Variation(seed::BronzeCymbal,"Sand Ride",T::kRide,54,1.3,.5,1.2),
+  Variation(seed::BronzeCymbal,"Steel Ride",T::kRide,66,1.2,1.8,.6),
+  Variation(seed::BronzeCymbal,"Flat Ride",T::kRide,59,.72,1.9,1.85),
+  Variation(seed::BronzeCymbal,"Dark Ride",T::kRide,41,1.2,1.1,2.5),
 
-  Variation(8,"Rack Tom",T::kTom,53,.83,.7,.6),
-  Variation(8,"Deep Tom",T::kTom,39,1.2,2,1.6),
-  Variation(8,"Skin Tom",T::kTom,49,.6,.38,.9),
-  Variation(8,"Six Tom",T::kTom,46,.7,2.4,2.3),
-  Variation(8,"Nine Tom",T::kTom,50,1.1,.44,.52),
-  Variation(8,"Low Conga",T::kConga,54,.71,1.4,.4),
-  Variation(8,"High Conga",T::kConga,62,.6,.7,.65),
-  Variation(8,"Bongo",T::kConga,68,.48,.6,.35),
-  Variation(8,"Tabla",T::kConga,59,1.15,.4,1.2),
-  Variation(8,"Muted Palm",T::kConga,57,.33,2,.55),
+  Variation(seed::FloorTom,"Rack Tom",T::kTom,53,.83,.7,.6),
+  Variation(seed::FloorTom,"Deep Tom",T::kTom,39,1.2,2,1.6),
+  Variation(seed::FloorTom,"Skin Tom",T::kTom,49,.6,.38,.9),
+  Variation(seed::FloorTom,"Six Tom",T::kTom,46,.7,2.4,2.3),
+  Variation(seed::FloorTom,"Nine Tom",T::kTom,50,1.1,.44,.52),
+  Variation(seed::FloorTom,"Low Conga",T::kConga,54,.71,1.4,.4),
+  Variation(seed::FloorTom,"High Conga",T::kConga,62,.6,.7,.65),
+  Variation(seed::FloorTom,"Bongo",T::kConga,68,.48,.6,.35),
+  Variation(seed::FloorTom,"Tabla",T::kConga,59,1.15,.4,1.2),
+  Variation(seed::FloorTom,"Muted Palm",T::kConga,57,.33,2,.55),
 
   Tone("Temple Bell",T::kBell,67,620,.7,1.8,0,.25),
   Tone("Door Chime",T::kBell,76,410,2.4,2,0,.6),
   Tone("Gamelan",T::kBell,57,500,.55,.8,.05,.3),
   Tone("Glass Bowl",T::kBell,87,310,1.6,2.6,0,.15),
   Tone("Iron Bell",T::kBell,50,700,.33,.6,.02,.74),
-  Variation(5,"Rail Bell",T::kCowbell,45,1.6,2,.45),
-  Variation(5,"Agogo",T::kCowbell,82,.8,.6,1.85),
-  Variation(5,"Small Block",T::kCowbell,71,.44,.35,2.4),
-  Variation(5,"Truck Bell",T::kCowbell,34,1.3,1.45,.85),
+  Cowbell("Rail Bell",T::kCowbell,45,1.6,2,.45),
+  Cowbell("Agogo",T::kCowbell,82,.8,.6,1.85),
+  Cowbell("Small Block",T::kCowbell,71,.44,.35,2.4),
+  Cowbell("Truck Bell",T::kCowbell,34,1.3,1.45,.85),
   Tone("Thumb Piano",T::kPluck,65,245,2.1,1.9,.04,.2),
   Tone("Wire Pluck",T::kPluck,54,190,.8,.65,.15,.8),
   Tone("Rubber Band",T::kPluck,42,160,2.2,1.7,.44,.35),
@@ -431,10 +439,10 @@ inline constexpr Recipe kRecipes[] = {
   Tone("Arcade",T::kZap,70,135,2.1,1.7,.75,.2),
   Tone("Meteor",T::kZap,38,470,1.6,.53,1,.7),
   Tone("Blip",T::kZap,81,50,2,2.25,.5,.3),
-  Variation(2,"Egg",T::kShaker,47,1.16,.35,.9),
-  Variation(2,"Rice",T::kShaker,60,.9,.5,1.85),
-  Variation(2,"Seeds",T::kShaker,38,1.45,.58,1.45),
-  Variation(2,"Cabasa",T::kShaker,76,.82,.35,.48),
+  Variation(seed::ClosedHat,"Egg",T::kShaker,47,1.16,.35,.9),
+  Variation(seed::ClosedHat,"Rice",T::kShaker,60,.9,.5,1.85),
+  Variation(seed::ClosedHat,"Seeds",T::kShaker,38,1.45,.58,1.45),
+  Variation(seed::ClosedHat,"Cabasa",T::kShaker,76,.82,.35,.48),
   Tone("Rust",T::kTexture,29,550,.35,.4,.17,.9),
   Tone("Glitch",T::kTexture,82,73,.46,.38,.87,.12),
   Tone("Gravel",T::kTexture,37,255,.52,.44,.53,.72),
