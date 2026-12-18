@@ -1,0 +1,80 @@
+#pragma once
+#include <array>
+#include "drms_kit.h"
+
+namespace drms::params {
+enum class Field {
+  Sound, KnobA, KnobB, Tune, Attack, Decay, Level, Pan, Filter, Chokes,
+  Scale, Squash, Drive, Volume, SquashSend, DriveSend
+};
+
+struct Spec {
+  Field field;
+  const char* name;
+  float initial;
+  float low = 0, high = 1;
+  int slot = 0;
+  bool IsEnum() const { return field == Field::Sound || field == Field::Chokes; }
+};
+
+// These positions are saved in patches. Append new IDs; never reorder them.
+inline constexpr int slots = std::tuple_size_v<SlotBlock>;
+inline constexpr Spec strip[] = {
+  {Field::Sound,"Sound",0,0,kNumRecipes-1},
+  {Field::KnobA,"Knob A",.5f}, {Field::KnobB,"Knob B",.5f},
+  {Field::Tune,"Tune",0,-1}, {Field::Attack,"Attack",0},
+  {Field::Decay,"Decay",.5f}, {Field::Level,"Level",1},
+  {Field::Pan,"Pan",0,-1}, {Field::Filter,"Filter",.5f},
+  {Field::Chokes,"Chokes",0,0,slots}
+};
+inline constexpr Spec master[] = {
+  {Field::Scale,"Decay Scale",.5f}, {Field::Squash,"Squash",0},
+  {Field::Drive,"Drive",0}, {Field::Volume,"Volume",.5f}
+};
+inline constexpr Spec sends[] = {
+  {Field::SquashSend,"Squash",1}, {Field::DriveSend,"Drive",1}
+};
+inline constexpr int stripSize = std::size(strip);
+inline constexpr int voiceStart = slots * stripSize;
+inline constexpr int sendStart = voiceStart + std::size(master);
+inline constexpr int count = sendStart + slots * std::size(sends);
+
+inline constexpr auto table = [] {
+  std::array<Spec,count> result{};
+  int id = 0;
+  for (int s=0; s<slots; ++s) {
+    for (auto p : strip) {
+      p.slot = s;
+      if (p.field == Field::Sound) p.initial = s;
+      if (p.field == Field::Chokes) p.initial = s==2 ? 4 : s==3 ? 3 : 0;
+      result[id++] = p;
+    }
+  }
+  for (auto p : master) result[id++] = p;
+  for (auto p : sends) {
+    for (int s=0; s<slots; ++s) {
+      p.slot = s;
+      result[id++] = p;
+    }
+  }
+  return result;
+}();
+
+constexpr int Id(Field field, int slot=0) {
+  for (int i=0; i<count; ++i)
+    if (table[i].field == field && table[i].slot == slot) return i;
+  return -1;
+}
+static_assert(count == 112 && Id(Field::Sound) == 0);
+
+struct Macro {
+  int target;
+  const char* name;
+  bool bipolar;
+};
+inline constexpr Macro macros[] = {
+  {Id(Field::Scale),"Decay Scale",true}, {Id(Field::Squash),"Squash",false},
+  {Id(Field::Drive),"Drive",false}, {Id(Field::KnobA,0),"Slot 1 A",true},
+  {Id(Field::KnobA,1),"Slot 2 A",true}, {Id(Field::Filter,2),"Slot 3 Filter",true}
+};
+} // namespace drms::params

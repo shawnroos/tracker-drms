@@ -2,6 +2,7 @@
 #include "psyn/psyn_cpp_bridge.h"
 #include "PolySynth/sdk/SynthVoiceSDK.h"
 #include "drms_fx.h"
+#include "drms_params.h"
 
 #ifndef PLAITS_SAMPLE_RATE_IS_EXACT
 #error "DRMS needs exact tuning"
@@ -9,61 +10,68 @@
 static_assert(PLAITS_SAMPLE_RATE==44100.f);
 
 namespace polysynth {
-enum class DrmsId : int { First=0, Last=111 };
+namespace params = drms::params;
+using params::Field;
+enum class DrmsId : int { First=0, Last=params::count-1 };
 
 class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
   drms::Instrument instrument;
   drms::Stereo fifo{};
   size_t cursor=drms::kBlockSamples;
-  static constexpr int initial[]={0,1,2,3,4,5,6,7,8};
   using Context=InstrumentVoiceContext;
   using Layout=Patch::Metadata::EditorLayout;
   using Param=Patch::Metadata::Param;
 
-  void Set(int id,float value) {
-    if(id<90) {
-      auto& p=instrument.kit.slots[id/10];
-      switch(id%10) {
-        case 0: p.sound=std::clamp(int(value+.5f),0,drms::kNumRecipes-1); break;
-        case 1: p.a=value; break;
-        case 2: p.b=value; break;
-        case 3: p.tune=value; break;
-        case 4: p.attack=value; break;
-        case 5: p.decay=value; break;
-        case 6: p.level=value; break;
-        case 7: p.pan=value; break;
-        case 8: p.filter=value; break;
-        case 9: p.chokes=int(value+.5f); break;
-      }
-    } else if(id==90) instrument.kit.scale=sdk::fastPow2(4*value-2);
-    else if(id==91) instrument.squash=value;
-    else if(id==92) instrument.drive=value;
-    else if(id==93) instrument.volume=value;
-    else if(id<103) instrument.kit.slots[id-94].squash=value;
-    else instrument.kit.slots[id-103].drive=value;
+  static int Sound(float x) {
+    return std::clamp(int(x+.5f),0,drms::kNumRecipes-1);
+  }
+  static float Scale(float x) { return sdk::fastPow2(4*x-2); }
+
+  template<size_t Id>
+  void Set(float value) {
+    constexpr auto spec = params::table[Id];
+    auto& p = instrument.kit.slots[spec.slot];
+    switch (spec.field) {
+      case Field::Sound: p.sound=Sound(value); break;
+      case Field::KnobA: p.a=value; break;
+      case Field::KnobB: p.b=value; break;
+      case Field::Tune: p.tune=value; break;
+      case Field::Attack: p.attack=value; break;
+      case Field::Decay: p.decay=value; break;
+      case Field::Level: p.level=value; break;
+      case Field::Pan: p.pan=value; break;
+      case Field::Filter: p.filter=value; break;
+      case Field::Chokes: p.chokes=int(value+.5f); break;
+      case Field::Scale: instrument.kit.scale=Scale(value); break;
+      case Field::Squash: instrument.squash=value; break;
+      case Field::Drive: instrument.drive=value; break;
+      case Field::Volume: instrument.volume=value; break;
+      case Field::SquashSend: p.squash=value; break;
+      case Field::DriveSend: p.drive=value; break;
+    }
   }
   template<size_t... I>
   static void Handlers(std::index_sequence<I...>) {
-    (paramHandlers.push_back(+[](DrmsVoice& v,Patch::optional_paramvalue_t x){v.Set(I,*x);}),...);
+    (paramHandlers.push_back(+[](DrmsVoice& v,Patch::optional_paramvalue_t x){v.Set<I>(*x);}),...);
   }
   static std::string Format(int id,const Patch& patch,float x) {
-    if(id==90) return fmt::format("{:.2f}x",sdk::fastPow2(4*x-2));
-    if(id<90) {
-      const int s=id/10;
-      if(id%10==0) return drms::kRecipes[std::clamp(int(x+.5f),0,drms::kNumRecipes-1)].name;
-      const float sound=patch.getParamValue(10*s).value_or(initial[s]);
-      const auto& r=drms::kRecipes[std::clamp(int(sound+.5f),0,drms::kNumRecipes-1)];
-      switch(id%10) {
-        case 1: return fmt::format("{} {:.0f} %",r.knob_a.axis,x*100);
-        case 2: return fmt::format("{} {:.0f} %",r.knob_b.axis,x*100);
-        case 3: return fmt::format("{:.2f} st",drms::MapTune(r,x));
-        case 4: return fmt::format("{:.1f} ms",drms::MapAttackMs(r,x));
-        case 8: return x>=.47f && x<=.53f ? "Off" :
+    const auto& spec=params::table[id];
+    const auto recipe=[&]() -> const drms::Recipe& {
+      const int sound=spec.slot*params::stripSize;
+      return drms::kRecipes[Sound(patch.getParamValue(sound).value_or(params::table[sound].initial))];
+    };
+    switch (spec.field) {
+      case Field::Scale: return fmt::format("{:.2f}x",Scale(x));
+      case Field::Sound: return drms::kRecipes[Sound(x)].name;
+      case Field::KnobA: return fmt::format("{} {:.0f} %",recipe().knob_a.axis,x*100);
+      case Field::KnobB: return fmt::format("{} {:.0f} %",recipe().knob_b.axis,x*100);
+      case Field::Tune: return fmt::format("{:.2f} st",drms::MapTune(recipe(),x));
+      case Field::Attack: return fmt::format("{:.1f} ms",drms::MapAttackMs(recipe(),x));
+      case Field::Filter: return x>=.47f && x<=.53f ? "Off" :
           fmt::format("{} {:.0f} %",x<.5f?"LP":"HP",std::fabs(x-.5f)*200);
-        case 9: return x<.5f || int(x+.5f)==s+1 ? "None" : fmt::format("Slot {}",int(x+.5f));
-      }
+      case Field::Chokes: return x<.5f || int(x+.5f)==spec.slot+1 ? "None" : fmt::format("Slot {}",int(x+.5f));
+      default: return fmt::format("{:.0f} %",x*100);
     }
-    return fmt::format("{:.0f} %",x*100);
   }
  public:
   bool isActive() override { return cursor<drms::kBlockSamples || instrument.Active(); }
@@ -84,42 +92,38 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
   }
   static void randomizePatch(Patch& patch,uint32_t seed) {
     psyn::Rng rng(seed);
-    for(int i=0;i<90;i+=10)
-      for(int k:{1,2}) patch.setParamValue(i+k,rng.range(0,1),Patch::ParamChangeSource::kPatchAssign);
+    for(int id=0; id<params::count; ++id) {
+      const auto field=params::table[id].field;
+      if(field==Field::KnobA || field==Field::KnobB)
+        patch.setParamValue(id,rng.range(0,1),Patch::ParamChangeSource::kPatchAssign);
+    }
   }
   static void createMetadata(const Patch&,Patch::Metadata& meta) {
-    if(paramHandlers.empty()) Handlers(std::make_index_sequence<112>{});
-    constexpr const char* fields[]={"Sound","Knob A","Knob B","Tune","Attack","Decay","Level","Pan","Filter","Chokes"};
-    constexpr const char* master[]={"Decay Scale","Squash","Drive","Volume"};
-    meta.params.resize(112);
+    if(paramHandlers.empty()) Handlers(std::make_index_sequence<params::count>{});
+    meta.params.resize(params::count);
     Layout layout;
-    for(int s=0;s<10;s++) {
+    for(int s=0;s<=params::slots;s++) {
       // Tracker CE derives the bitmap from case-sensitive words in the full
       // section name. These are slot roles, not the currently selected recipe.
       constexpr const char* roles[]={
         "1 Kick","2 Snare","3 Closed Hihat","4 Open Hihat","5 Percussion Clap",
         "6 Percussion Bell","7 Cymbal","8 Percussion Rim","9 Tom","Voice"
       };
-      Layout::EditorSection section{.name=roles[s],.shortName=s==9?"Voice":fmt::format("Slot {}",s+1)};
-      for(int id=s*10;id<(s==9?112:s*10+10);++id) {
+      static_assert(std::size(roles)==params::slots+1);
+      const bool voice=s==params::slots;
+      Layout::EditorSection section{.name=roles[s],.shortName=voice?"Voice":fmt::format("Slot {}",s+1)};
+      const int start=s*params::stripSize;
+      const int end=voice ? params::count : start+params::stripSize;
+      for(int id=start; id<end; ++id) {
         auto& p=meta.params[id];
-        p.minValue=0;
-        p.maxValue=1;
-        if(s<9) {
-          int f=id%10;
-          p.displayName=fmt::format("{} {}",s+1,fields[f]);
-          p.minValue=(f==3||f==7)?-1:0;
-          p.maxValue=f==0?drms::kNumRecipes-1:f==9?9:1;
-          p.isEnum=f==0||f==9;
-          const float defaults[]={float(initial[s]),.5f,.5f,0,0,.5f,1,0,.5f,s==2?4.f:s==3?3.f:0.f};
-          p.defaultValue=defaults[f];
-        } else if(id<94) {
-          p.displayName=master[id-90];
-          p.defaultValue=(id==90||id==93)?.5f:0.f;
-        } else {
-          p.displayName=fmt::format("{} {}",id<103?"Squash":"Drive",1+(id-94)%9);
-          p.defaultValue=1;
-        }
+        const auto& spec=params::table[id];
+        p.minValue=spec.low;
+        p.maxValue=spec.high;
+        p.isEnum=spec.IsEnum();
+        p.defaultValue=spec.initial;
+        if(!voice) p.displayName=fmt::format("{} {}",s+1,spec.name);
+        else if(id<params::sendStart) p.displayName=spec.name;
+        else p.displayName=fmt::format("{} {}",spec.name,spec.slot+1);
         p.valueFormatter=[id](const Patch& patch,float x){return Format(id,patch,x);};
         section.elements.push_back({.type=Layout::EditorElement::Type::kParam,.id=id});
       }
@@ -139,10 +143,9 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
     meta.outputChannels=Patch::Metadata::OutputChannels::kStereo;
     meta.maxVoices=1;
     meta.initDefaultMacros=[](auto& macros){
-      constexpr int targets[]={90,91,92,1,11,28};
-      constexpr const char* names[]={"Decay Scale","Squash","Drive","Slot 1 A","Slot 2 A","Slot 3 Filter"};
-      for(int i=0;i<6;++i)
-        macros[i]=Patch::Metadata::Macro{.displayName=names[i],.modifiers={{targets[i],1.f}},.bipolar=i==0||i>=3};
+      int i=0;
+      for(const auto& m : params::macros)
+        macros[i++]=Patch::Metadata::Macro{.displayName=m.name,.modifiers={{m.target,1.f}},.bipolar=m.bipolar};
     };
   }
 };
