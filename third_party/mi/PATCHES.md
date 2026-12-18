@@ -4,6 +4,12 @@ DRMS reads the current block's trigger in `plaits/dsp/voice.h` and
 `voice.cc`. Gate and pitch arrive together, so delaying the trigger for an
 external CV signal would start the oscillator before its pitch envelope.
 
+When a lane changes owner, `Voice::ResetOwner` reinitializes the incoming
+model in the existing arena. A gate reset alone left the previous owner's
+oscillator state audible. `engine/fm_engine.cc` clears the FIR history too.
+`Voice::Render` can skip the unused auxiliary output post-processor; the
+default still produces both outputs.
+
 DRMS also changes `plaits/dsp/speech/lpc_speech_synth.h`: a non-interpolated
 consonant used to read the following frame even with zero blend. The last
 phoneme has no following frame. ASan caught this in the vocal corner sweep;

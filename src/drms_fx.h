@@ -1,5 +1,6 @@
 #pragma once
 #include "drms_kit.h"
+#include "stmlib/dsp/units.h"
 
 namespace drms {
 using Stereo=std::array<Block,2>;
@@ -33,14 +34,25 @@ struct Channel {
     const float depth=std::clamp((std::fabs(filter-.5f)-.03f)/.47f,0.f,1.f);
     wet=std::min(1.f,depth*10);
     if(!wet) { low=band=0; return; }
-    const float hz=filter<.5f ? 18000*std::pow(2.f,-7.49f*depth) : 25*std::pow(2.f,8.32f*depth);
-    const float angleHz=hz*(3.14159265f/44100);
-    g=std::sin(angleHz)/std::cos(angleHz);
+    const float base=filter<.5f ? 18000.f : 25.f;
+    const float octaves=(filter<.5f ? -7.49f : 8.32f)*depth;
+    if (filter == slot.filter) {
+      // Preserve the exact static response of stored patches.
+      const float angle=base*std::pow(2.f,octaves)*(3.14159265f/44100);
+      g=std::sin(angle)/std::cos(angle);
+    } else {
+      // During sweeps avoid nine pow/sin/cos calls per 12 samples. Use
+      // cot(x) above pi/4 to keep the polynomial inside its accurate range.
+      const float f=base*stmlib::Exp2Safe(octaves)/44100.f;
+      using stmlib::OnePole;
+      g=f<=.25f ? OnePole::tan<stmlib::FREQUENCY_ACCURATE>(f)
+                : 1.f/OnePole::tan<stmlib::FREQUENCY_ACCURATE>(.5f-f);
+    }
     h=1/(1+g*(1+g));
   }
 
   float Process(float x) {
-    if(drive && amount) {
+    if(x!=0 && drive && amount) {
       const float tape=x*1.22f/(1+.8f*std::fabs(x));
       const float grit=Limit((2+drive*2)*x)*.35f;
       // A cubic knee keeps low-level tails from becoming a square wave.
@@ -51,7 +63,10 @@ struct Channel {
       const float shaped=Blend(crunch,fuzz,std::clamp((drive-.62f)/.38f,0.f,1.f));
       x=Blend(x,shaped,amount);
     }
-    if(!wet) return x;
+    return wet ? Filter(x) : x;
+  }
+
+  float Filter(float x) {
     // Trapezoidal state-variable filter, Q=1.
     const float hp=(x-low-(1+g)*band)*h;
     const float bp=band+g*hp;
@@ -96,23 +111,42 @@ struct Mixer {
     fresh=false;
     if(squash) comp.Update(squash);
     else comp={};
-    for(size_t i=0;i<kBlockSamples;i++) {
-      float dryL=0,dryR=0,wetL=0,wetR=0;
-      for(int j=0;j<9;j++) {
-        auto& c=channels[j];
-        if(in[j][i]==0 && c.low==0 && c.band==0) continue;
-        float x=c.Process(in[j][i]);
-        float l=x*c.left,r=x*c.right;
-        if(squash && c.send) {
-          wetL+=l*c.send;
-          wetR+=r*c.send;
-          l*=1-c.send;
-          r*=1-c.send;
-        }
-        dryL+=l;
-        dryR+=r;
+    Stereo wetBus{};
+    out = {};
+    for(size_t j=0;j<channels.size();++j) {
+      auto& c=channels[j];
+      const bool silent=std::all_of(in[j].begin(),in[j].end(),[](float x){return x==0;});
+      // Finish ringing filters, but don't waveshape or mix a silent lane.
+      if(silent && std::fabs(c.low)+std::fabs(c.band)<1e-7f) {
+        c.low=c.band=0;
+        continue;
       }
+      const float send=squash ? c.send : 0;
+      // Most slots are fully dry or wet. Route these straight to a single
+      // bus, without multiplying by a zero send or duplicating additions.
+      if (send==0 || send==1) {
+        auto& bus = send ? wetBus : out;
+        for(size_t i=0;i<kBlockSamples;i++) {
+          const float x=silent ? c.Filter(0) : c.Process(in[j][i]);
+          bus[0][i]+=x*c.left;
+          bus[1][i]+=x*c.right;
+        }
+      } else {
+        const float wetL=c.left*send, wetR=c.right*send;
+        const float dryL=c.left*(1-send), dryR=c.right*(1-send);
+        for(size_t i=0;i<kBlockSamples;i++) {
+          const float x=silent ? c.Filter(0) : c.Process(in[j][i]);
+          wetBus[0][i]+=x*wetL;
+          wetBus[1][i]+=x*wetR;
+          out[0][i]+=x*dryL;
+          out[1][i]+=x*dryR;
+        }
+      }
+    }
+    for(size_t i=0;i<kBlockSamples;i++) {
+      float dryL=out[0][i], dryR=out[1][i];
       if(squash) {
+        const float wetL=wetBus[0][i], wetR=wetBus[1][i];
         comp.Detect(std::max(std::fabs(dryL+wetL),std::fabs(dryR+wetR)));
         dryL+=comp.Wet(wetL);
         dryR+=comp.Wet(wetR);

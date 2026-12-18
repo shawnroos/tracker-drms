@@ -138,6 +138,30 @@ int main() {
   CHECK(HitGain(1)>0.031 && HitGain(1)<0.032,"velocity floor");
   run(30000);
   CHECK(!k.Active()&&!audible(0),"idle");
+  for (int sound : {9,10,90,93}) {
+    auto attack = [&](bool steal) {
+      reset();
+      k.slots[0].sound = k.slots[1].sound = sound;
+      if (steal) {
+        k.slots[0].level = 0;
+        k.slots[0].tune = -1;
+        k.Hit(60,127);
+        for (int n : {64,65,67}) k.Hit(n,127);
+        run(90);
+      }
+      k.Hit(62,127);
+      if (steal) run(8);
+      std::array<Block,64> result;
+      for (auto& block : result) {
+        run(1);
+        block = out[1];
+      }
+      return result;
+    };
+    const auto fresh = attack(false);
+    const auto stolen = attack(true);
+    CHECK(fresh == stolen && fresh != decltype(fresh){}, "fresh stolen owner %d",sound);
+  }
   std::printf("Kit: %d failures\n",g_failures);
   return g_failures!=0;
 }

@@ -167,6 +167,18 @@ class Voice {
   };
   
   void Init(stmlib::BufferAllocator* allocator);
+  // DRMS: restore only the incoming engine. Init rewinds its suballocations
+  // inside this voice's existing arena; no other engine is live.
+  void ResetOwner(int model, stmlib::BufferAllocator* allocator) {
+    engines_.get(model)->Init(allocator);
+    previous_engine_index_ = -1;
+    previous_note_ = engine_cv_ = 0.0f;
+    trigger_state_ = false;
+    trigger_delay_.Init(trigger_delay_line_);
+    decay_envelope_.Init();
+    engine_quantizer_.Init(engines_.size(), 0.05f, true);
+  }
+
   void ReloadUserData() {
     reload_user_data_ = true;
   }
@@ -174,7 +186,8 @@ class Voice {
       const Patch& patch,
       const Modulations& modulations,
       Frame* frames,
-      size_t size);
+      size_t size,
+      bool render_aux = true);
   inline int active_engine() const { return previous_engine_index_; }
 
   // Macro Osc port: read-only LPG state, so the host can sleep a voice once its

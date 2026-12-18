@@ -187,13 +187,16 @@ class VoiceSource {
     std::memset(frames_, 0, sizeof(frames_));
   }
 
-  void Strike(int model, float note) {
+  void Strike(int model, float note, bool new_owner) {
+    if (new_owner) {
+      stmlib::BufferAllocator allocator(engine_ram_, sizeof(engine_ram_));
+      voice_.ResetOwner(model, &allocator);
+      last_high_ = false;
+    }
     patch_.engine = model;
     patch_.note = note;
     voice_.ResetLPG();
     pending_ = true;
-    age_blocks_ = 0;
-    silent_blocks_ = 0;
   }
 
   void Render(const float* v, float* out, size_t size) {
@@ -218,25 +221,16 @@ class VoiceSource {
     mods_.level_patched = true;
     mods_.level = 1.0f;  // Only the output envelope controls amplitude decay.
 
-    voice_.Render(patch_, mods_, frames_, size);
-    float peak = 0.0f;
-    for (size_t i = 0; i < size; ++i) {
+    voice_.Render(patch_, mods_, frames_, size, false);
+    for (size_t i = 0; i < size; ++i)
       out[i] = static_cast<float>(frames_[i].out) * (1.0f / 32768.0f);
-      peak = std::max(peak, std::fabs(out[i]));
-    }
-    ++age_blocks_;
-    silent_blocks_ = peak < kSilenceLevel ? silent_blocks_ + 1 : 0;
   }
 
-  // For sounds that carry their own decay: the output has stayed silent for
-  // a quarter of a second (and no speech word is playing).
-  bool OwnDecayFinished() const {
-    if (pending_ || age_blocks_ <= kSettleBlocks) return false;
-    return silent_blocks_ >= kSilentBlocks && !voice_.speech_word_playing();
+  bool OwnDecayFinished(int quiet_blocks) const {
+    return !pending_ && quiet_blocks >= kSilentBlocks && !voice_.speech_word_playing();
   }
 
  private:
-  static constexpr int kSettleBlocks = 16;
   static constexpr int kSilentBlocks = static_cast<int>(0.25f * 44100.0f / plaits::kBlockSize);
 
   plaits::Voice voice_;
@@ -246,8 +240,6 @@ class VoiceSource {
   plaits::Voice::Frame frames_[plaits::kBlockSize];
   bool pending_ = false;
   bool last_high_ = false;
-  int age_blocks_ = 0;
-  int silent_blocks_ = 0;
 };
 
 // ---------------------------------------------------------------------------
@@ -261,6 +253,7 @@ class Engine {
 
   // Start the recipe's sound. Replaces whatever this Engine was playing.
   void Strike(const Recipe& recipe, const StrikeInput& in) {
+    const bool new_owner = !active_ || recipe_ != &recipe;
     recipe_ = &recipe;
     gain_ = in.gain * (recipe.kind == SourceKind::kGenerator ? .45f :
                        recipe.kind == SourceKind::kVoice ? .75f : 1.f);
@@ -270,6 +263,7 @@ class Engine {
     const float attack_ms = MapAttackMs(recipe, in.attack);
     float decay = MapDecay(recipe, in.decay) * in.decay_scale;
 
+    smoothing_ = false;
     MapKnobs(recipe, in.knob_a, in.knob_b, values_);
     const bool amp_decay = kAmpEnvelopeDecay(recipe);
     decay_slot_ = amp_decay ? -1 : recipe.decay_target;
@@ -287,7 +281,7 @@ class Engine {
         drum_.Strike(static_cast<DrumModel>(recipe.model), note, accent_);
         break;
       case SourceKind::kVoice:
-        voice_.Strike(recipe.model, note);
+        voice_.Strike(recipe.model, note, new_owner);
         break;
       case SourceKind::kGenerator:
         StrikeGenerator(recipe, note);
@@ -302,9 +296,10 @@ class Engine {
   // the strike stays.
   void SetKnobs(float knob_a, float knob_b) {
     if (recipe_ == nullptr) return;
-    MapKnobs(*recipe_, knob_a, knob_b, values_);
-    if (decay_slot_ >= 0) values_[decay_slot_] = decay_value_;
-    if (recipe_->kind == SourceKind::kGenerator) UpdateGenerator();
+    // Map nonlinear targets once per control event, not once per block.
+    MapKnobs(*recipe_, knob_a, knob_b, targets_);
+    if (decay_slot_ >= 0) targets_[decay_slot_] = decay_value_;
+    smoothing_ = true;
   }
 
   // Renders one block of kBlockSamples into `out` (overwritten). Silent
@@ -314,6 +309,19 @@ class Engine {
     if (!active_) {
       std::fill(out, out + n, 0.0f);
       return;
+    }
+    if (smoothing_) {
+      smoothing_ = false;
+      for (int i=0; i<kNumValues; ++i) {
+        float delta = targets_[i] - values_[i];
+        if (std::fabs(delta) < 1e-5f * std::max(1.f, std::fabs(targets_[i]))) {
+          values_[i] = targets_[i];
+        } else {
+          values_[i] += .053f * delta;
+          smoothing_ = true;
+        }
+      }
+      if (recipe_->kind == SourceKind::kGenerator) UpdateGenerator();
     }
     switch (recipe_->kind) {
       case SourceKind::kDrum: {
@@ -345,12 +353,15 @@ class Engine {
       // Silence is judged before the attack fade, which starts at zero.
       // Bound resonant spikes before applying velocity so quiet hits scale identically.
       const float raw = out[i];
-      if (std::fabs(raw) > .8f)
-        out[i] = std::copysign(1.f - .04f / (std::fabs(raw)-.6f),raw);
-      peak = std::max(peak, std::fabs(out[i]) * gain_);
+      // SDK uses -fno-builtin. Request VABS explicitly in the sample loop.
+      const float magnitude = __builtin_fabsf(raw);
+      if (magnitude > .8f)
+        out[i] = __builtin_copysignf(1.f - .04f / (magnitude-.6f),raw);
+      peak = std::max(peak, magnitude);
       out[i] *= envelope_.Tick() * gain_;
     }
     ++age_blocks_;
+    if (recipe_->kind != SourceKind::kVoice) peak *= gain_;
     silent_blocks_ = peak < kSilenceLevel ? silent_blocks_ + 1 : 0;
     if (Finished()) active_ = false;
   }
@@ -371,7 +382,7 @@ class Engine {
 
   // Host-enveloped oscillators can run indefinitely behind a closed envelope.
   bool Finished() const {
-    if (recipe_->kind == SourceKind::kVoice && decay_slot_ >= 0) return voice_.OwnDecayFinished();
+    if (recipe_->kind == SourceKind::kVoice && decay_slot_ >= 0) return voice_.OwnDecayFinished(silent_blocks_);
     if (recipe_->kind == SourceKind::kVoice) return envelope_.finished();
     return age_blocks_ > kStartBlocks && silent_blocks_ >= kSilentBlocks;
   }
@@ -407,6 +418,8 @@ class Engine {
   float gain_ = 1.0f;
   static constexpr float accent_ = 1.0f;
   float values_[kNumValues] = {};
+  float targets_[kNumValues] = {};
+  bool smoothing_ = false;
   int decay_slot_ = -1;
   float decay_value_ = 0.0f;
   float pitch_ratio_ = 1.0f;  // generators: frequency scale from the pitch

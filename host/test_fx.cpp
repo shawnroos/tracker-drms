@@ -97,6 +97,11 @@ int main() {
   CHECK(a[0]==b[0] && a[0][0]==.85f,"dry kick unchanged");
   CHECK(h[0][0]==0,"pan isolation");
   CHECK(a[1][0]>0 && a[1][0]<.5f*h[1][0],"kick ducks wet hat");
+  slots[1].squash=.5f;
+  Mixer parallel;
+  Stereo blend;
+  for(int i=0;i<400;i++) parallel.Render(in,slots,0,.7f,1,blend);
+  CHECK(std::fabs(blend[1][0]-(a[1][0]+b[1][0])*.5f)<1e-5f,"parallel send");
   slots[1].squash=0;
   Mixer zero;
   zero.Render(in,slots,0,1,1,a);

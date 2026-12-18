@@ -28,78 +28,111 @@ class Kit {
     const Recipe* recipe=nullptr;
     StrikeInput input{};
   };
-  struct Lane {
+  class Lane {
+    enum class State { Idle, Playing, Fading };
     Engine engine;
+    State state = State::Idle;
     HitData current, pending;
-    int fade=0;
-    unsigned age=0;
-    uint64_t serial=0;
-    float peak=0,a=0,b=0;
+    int remaining = 0;
+    unsigned age = 0;
+    float peak = 0;
+    float a = 0, b = 0;
 
-    // During a steal, the reservation owns the lane even while the old
-    // signal fades. A choke can cancel it without reviving the old hit.
-    const HitData& Owner() const { return fade ? pending : current; }
-    void Cut() {
-      pending={};
-      if(!age || engine.Silent()) {
-        engine.Stop();
-        current={};
-        fade=0;
-      } else if(!fade) fade=fadeSamples;
-    }
+    // A retrigger keeps the same owner's oscillator phase. A different
+    // slot, pitched note or recipe must not inherit the outgoing voice.
     void Start(const HitData& hit) {
-      current=hit;
-      pending={};
-      age=0;
-      peak=0;
-      a=hit.input.knob_a;
-      b=hit.input.knob_b;
-      engine.Stop();
-      engine.Strike(*hit.recipe,hit.input);
+      if (!SameOwner(current, hit) || current.recipe != hit.recipe)
+        engine.Stop();
+      current = hit;
+      pending = {};
+      age = 0;
+      peak = 0;
+      a = hit.input.knob_a;
+      b = hit.input.knob_b;
+      engine.Strike(*hit.recipe, hit.input);
+      state = State::Playing;
+    }
+
+    static bool SameOwner(const HitData& owner, const HitData& hit) {
+      return owner.slot==hit.slot && (hit.slot!=8 || owner.note==hit.note);
+    }
+
+   public:
+    uint64_t serial = 0;
+    bool Active() const { return state != State::Idle; }
+    const HitData& Owner() const {
+      return state == State::Fading ? pending : current;
+    }
+    bool Owns(const HitData& hit) const { return SameOwner(Owner(), hit); }
+    int Availability(const Recipe& wanted) const {
+      if (Owner().slot >= 0) return 0;
+      const auto* old = engine.recipe();
+      const bool warm = old && old->kind == wanted.kind && old->model == wanted.model;
+      return (Active() ? 1 : 3) + int(warm);
     }
     float Score() const {
-      return fade || age*kBlockSamples<882 ? 1000.f : peak;
+      return state == State::Fading || age*kBlockSamples<882 ? 1000.f : peak;
     }
-    void Render(const Slot& settings,Block& dst) {
-      if(a!=settings.a || b!=settings.b) {
-        auto smooth=[](float x, float target) {
-          return std::fabs(target-x)<1e-5f ? target : x+.053f*(target-x);
-        };
-        a=smooth(a,settings.a);
-        b=smooth(b,settings.b);
+    void Reset() {
+      engine.Stop();
+      current = pending = {};
+      state = State::Idle;
+    }
+    void Cut() {
+      pending = {};
+      if (state != State::Playing) return;
+      if (!age) return Reset();
+      state = State::Fading;
+      remaining = fadeSamples;
+    }
+    void Schedule(const HitData& hit, uint64_t order) {
+      serial = order;
+      Cut();
+      if (state == State::Fading) pending = hit;
+      else Start(hit);
+    }
+    void Render(const std::array<Slot,9>& slots, SlotBlock& out) {
+      if (!Active()) return;
+      const auto& settings = slots[current.slot];
+      auto& dst = out[current.slot];
+      if (a != settings.a || b != settings.b) {
+        a = settings.a;
+        b = settings.b;
         engine.SetKnobs(a,b);
       }
       Block samples;
       engine.RenderBlock(samples.data());
-      peak*=.98f;
-      for(size_t i=0;i<samples.size();++i) {
-        float x=samples[i];
-        if(fade) x*=float(fade--)/fadeSamples;
-        dst[i]+=x;
-        peak=std::max(peak,std::fabs(x)*settings.level);
+      peak *= .98f;
+      for (size_t i=0; i<samples.size(); ++i) {
+        float x = samples[i];
+        if (state == State::Fading) x *= float(remaining--)/fadeSamples;
+        dst[i] += x;
+        peak = std::max(peak,std::fabs(x)*settings.level);
       }
       ++age;
-      if(!fade && pending.slot>=0) {
-        const HitData next=pending;
+      if (state == State::Fading) {
+        if (remaining) return;
+        if (pending.slot < 0) return Reset();
+        const HitData next = pending;
         Start(next);
-      } else if(engine.Silent() && !fade) current={};
+      } else if (engine.Silent()) {
+        Reset();
+      }
     }
   };
   std::array<Lane,4> pool_;
   uint64_t sequence_=0;
 
   Lane& Allocate(const HitData& hit) {
-    Lane* available=nullptr;
-    Lane* quietest=&pool_[0];
-    for(auto& lane:pool_) {
-      const auto& owner=lane.Owner();
-      if(owner.slot==hit.slot && (hit.slot!=8 || owner.note==hit.note)) return lane;
-      if(owner.slot<0) {
-        const auto* old=lane.engine.recipe();
-        if(!available || (available->fade && !lane.fade) ||
-           (bool(available->fade)==bool(lane.fade) && old &&
-            old->kind==hit.recipe->kind && old->model==hit.recipe->model))
-          available=&lane;
+    Lane* available = nullptr;
+    int best = 0;
+    Lane* quietest = &pool_[0];
+    for (auto& lane : pool_) {
+      if (lane.Owns(hit)) return lane;
+      const int rank = lane.Availability(*hit.recipe);
+      if (rank > best) {
+        available = &lane;
+        best = rank;
       }
       if(lane.Score()<quietest->Score() ||
          (lane.Score()==quietest->Score() && lane.serial<quietest->serial))
@@ -121,36 +154,19 @@ class Kit {
     const auto& recipe=kRecipes[std::clamp(p.sound,0,int(std::size(kRecipes))-1)];
     HitData hit{s,note,&recipe,{s==8 ? note-60.f : 0.f,HitGain(velocity),
                                 p.tune,p.attack,p.decay,p.a,p.b,scale}};
-    auto& lane=Allocate(hit);
-    lane.serial=++sequence_;
-    lane.Cut();
-    if(lane.fade) lane.pending=hit;
-    else lane.Start(hit);
+    Allocate(hit).Schedule(hit, ++sequence_);
   }
 
   void RenderSlots(SlotBlock& out) {
-    out={};
-    for(auto& lane:pool_) {
-      const int s=lane.current.slot;
-      if(s<0) continue;
-      const bool stopping=lane.fade && lane.pending.slot<0;
-      lane.Render(slots[s],out[s]);
-      if(stopping && !lane.fade) {
-        lane.engine.Stop();
-        lane.current={};
-      }
-    }
+    out = {};
+    for (auto& lane : pool_) lane.Render(slots, out);
   }
   void Reset() {
-    for(auto& lane:pool_) {
-      lane.engine.Stop();
-      lane.current=lane.pending={};
-      lane.fade=0;
-    }
+    for (auto& lane : pool_) lane.Reset();
     sequence_=0;
   }
   bool Active() const {
-    for(auto& lane:pool_) if(lane.current.slot>=0) return true;
+    for(auto& lane:pool_) if(lane.Active()) return true;
     return false;
   }
   int Count(int slot) const {

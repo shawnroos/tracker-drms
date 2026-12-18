@@ -92,7 +92,8 @@ void Voice::Render(
     const Patch& patch,
     const Modulations& modulations,
     Frame* frames,
-    size_t size) {
+    size_t size,
+    bool render_aux) {
   // Trigger, LPG, internal envelope.
       
   // DRMS supplies pitch and gate together. Read this block's trigger.
@@ -258,6 +259,7 @@ void Voice::Render(
       size,
       2);
 
+  if (!render_aux) return;
   aux_post_processor_.Process(
       pp_s.aux_gain,
       lpg_bypass,

@@ -1,56 +1,74 @@
-"""Measure the MIDI burst and render together, including cold starts."""
+"""Measure complete audio blocks, including MIDI and parameter callbacks."""
 from unicorn import UC_HOOK_BLOCK
 
-LIMIT = 1741497 * .6 / 2
+CYCLES = 1741497
+LIMIT = CYCLES * .60 / 2
+TARGET = CYCLES * .50 / 2
+BURSTS = {0: (45,), 2: (60,62,64,65), 4: (67,69,71,72)}
 
 
-def measure(m, voice, models):
+def measure(m, voice, models, recipes=None):
     results = []
     m.apply_defaults([voice])
     for slot in range(9):
         m.set_param([voice], slot*10+9, 0)
-    for pid in (91, 92):
-        m.set_param([voice], pid, 1)
     hook = m.uc.hook_add(UC_HOOK_BLOCK, m._on_block, begin=m.arena_base,
                          end=m.arena_base + 1920 * 1024)
     m.uc.ctl_flush_tb()
     m.reset_stack_watermark()
 
-    def scene(ids):
+    def scene(sound, count, automate=False, send=1):
         m.audio("voice_reset", [voice])
         for i in range(9):
-            m.set_param([voice], 10*i+8, .85)
-            m.set_param([voice], 10*i+1, .5)
-        for i, sound in enumerate(ids):
-            m.set_param([voice], 10*i, sound)
+            m.set_param([voice],94+i,send)
+            for field,x in ((0,sound),(1,.5),(2,.5),(7,0),(8,.55 if automate else .85)):
+                m.set_param([voice], 10*i+field, x)
+        for pid in (91,92):
+            m.set_param([voice], pid, 1)
         counts = []
         m.count_instructions = True
         for block in range(8):
             m.instructions = 0
-            if block == 2 and len(ids) == 4:
-                for i in range(9):
-                    m.set_param([voice], 10*i+8, .84 if i % 2 else .14)
-                    m.set_param([voice], 10*i+1, .73)
-            if block in (0, 4):
-                for note in (60, 62, 64, 65)[:len(ids)]:
-                    m.note_on(voice, note, 127)
+            if automate:
+                # Occupy all nine filter histories, then move both nonlinear
+                # axes, pan, filter and compressor together on a busy block.
+                notes = BURSTS.get(block, ())
+                if block == 6:
+                    for i in range(9):
+                        for field,x in ((1,.72),(2,.36),(7,.65),(8,.98)):
+                            m.set_param([voice], 10*i+field, x)
+                    m.set_param([voice],91,.7)
+            else:
+                notes = (60,62,64,65)[:count] if block in (0,4) else ()
+                if block == 2 and count == 4:
+                    for i in range(9):
+                        m.set_param([voice], 10*i+8, .84 if i%2 else .14)
+                        m.set_param([voice], 10*i+1, .73)
+            for note in notes:
+                m.note_on(voice, note, 127)
             m.render(voice)
             counts.append(m.instructions)
         m.count_instructions = False
-        row = (str(ids), sum(counts)//len(counts), max(counts))
+        label = f'auto {sound} send={send}' if automate else str([sound]*count)
+        row = (label, sum(counts)//len(counts), max(counts))
         results.append(row)
-        print("  CPU %-21s mean %d max %d" % row)
-        return row[-1]
+        if not automate:
+            print("  CPU %-21s mean %d max %d" % row)
 
     try:
-        worst = max(models, key=lambda i: scene([i]))
-        # Exercise each model at full polyphony. Prime all four lanes
-        # with a different oscillator so the last row includes model resets.
-        for i in models:
-            if i != worst:
-                scene([i]*4)
-        scene([worst]*4)
+        for count in (1,4):
+            for i in models:
+                scene(i,count)
+        recipes = range(int(m.metadata['params'][0]['max'])+1) if recipes is None else recipes
+        start = len(results)
+        for i in recipes:
+            scene(i,4,True)
+            scene(i,4,True,.5)
+        worst = max(results[start:],key=lambda row: row[2])
+        print("  CPU worst of %d automation scenes: %s mean %d max %d" %
+              (len(results)-start,*worst))
     finally:
+        m.count_instructions = False
         m.uc.hook_del(hook)
         m.uc.ctl_flush_tb()
     return results, m.stack_high_water()

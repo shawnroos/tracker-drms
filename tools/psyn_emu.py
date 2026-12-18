@@ -1192,6 +1192,37 @@ def run_self_test(path, report):
     report.check(caught, "a read 1 word after the sample -> caught (unmapped page)")
 
 
+def check_owners(m, voice, report):
+    """Compare attacks with identical mixer history and different lane history."""
+    def attack(sound, action, prime):
+        m.audio("voice_reset", [voice])
+        m.apply_defaults([voice])
+        for pid, value in ((0,sound), (3,-1), (5,1), (6,0), (16,0), (19,1), (26,0)):
+            m.set_param([voice], pid, value)
+        if prime:
+            m.note_on(voice, 60, 127)
+        # Keep the mixer awake even in the unprimed control.
+        m.note_on(voice, 64, 127)
+        for _ in range(18):
+            m.render(voice)
+        if action == "reset":
+            m.audio("voice_reset", [voice])
+        else:
+            m.note_on(voice, 62, 127)
+        for _ in range(22):
+            m.render(voice)
+        for pid, value in ((3,1), (5,.5), (6,1)):
+            m.set_param([voice], pid, value)
+        m.note_on(voice, 60, 127)
+        return flatten([m.render(voice) for _ in range(24)])
+
+    for sound in (9,10,90,93):
+        for action in ("reset","choke"):
+            clean = attack(sound, action, False)
+            report.check(any(clean) and clean == attack(sound, action, True),
+                         f"recipe {sound}: independent of pre-{action} owner")
+
+
 def run_drms(path, report, json_out=None):
     """Loads DRMS.psyn, checks its header and metadata, and plays one voice."""
     print("\n[1] DRMS: header, metadata and audio")
@@ -1282,11 +1313,13 @@ def run_drms(path, report, json_out=None):
     left, right = m.render(voice)
     report.check(all(math.isfinite(x) for x in left+right) and any(right),
                  "all 112 controls changed before one render")
-    from drms_gate import measure, LIMIT
+    check_owners(m, voice, report)
+    from drms_gate import measure, LIMIT, TARGET
     results, stack = measure(m, voice, drms_params.MODELS)
     peak = max(row[2] for row in results)
     limit = min(LIMIT, float(os.environ.get("DRMS_TEST_LIMIT", LIMIT)))
     report.check(0 < peak < limit, f"CPU peak {peak} instructions below {limit:.1f}")
+    report.check(peak < TARGET, f"CPU headroom: peak below 50% ({TARGET:.1f} instructions)")
     report.check(0 < stack < 8192, f"stack high-water {stack} bytes")
     report.check(m.arena.peak < ARENA_SIZE//4, f"arena peak {m.arena.peak} bytes below 25%")
     live_bytes = m.arena.used()

@@ -41,6 +41,7 @@ void FMEngine::Init(BufferAllocator* allocator) {
   carrier_phase_ = 0;
   modulator_phase_ = 0;
   sub_phase_ = 0;
+  sub_fir_ = carrier_fir_ = 0.0f;
 
   previous_carrier_frequency_ = a0;
   previous_modulator_frequency_ = a0;

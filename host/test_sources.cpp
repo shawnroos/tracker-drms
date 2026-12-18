@@ -387,7 +387,7 @@ void TestOneEngineAnyKind() {
       shared->Strike(r, Hit());
       std::vector<float> a = RenderSeconds(*shared, 1.0);
       CHECK(AllFinite(a) && Peak(a) > 0.05, "%s: shared engine silent or non-finite", r.name);
-      if (r.kind != drms::SourceKind::kVoice) {
+      {
         auto fresh = NewEngine();
         fresh->Strike(r, Hit());
         std::vector<float> b = RenderSeconds(*fresh, 1.0);
@@ -427,6 +427,25 @@ void TestLiveSpacingAndSingleDecay() {
     error=std::max(error,std::abs(fast[i]-expected));
   }
   CHECK(error < .0001, "single FM amplitude decay, max error %.6g",error);
+}
+
+void TestNewOwner() {
+  for (const char* name : {"Wood Block","FM Zap","Yah","Oh"}) {
+    auto used=NewEngine();
+    auto fresh=NewEngine();
+    auto prior=Hit();
+    prior.tune=-1;
+    prior.decay=1;
+    const Recipe& r=*Find(name);
+    used->Strike(r,prior);
+    RenderSeconds(*used,.052);
+    used->Stop();
+    auto next=Hit();
+    next.tune=1;
+    used->Strike(r,next);
+    fresh->Strike(r,next);
+    CHECK(RenderSeconds(*used,.12)==RenderSeconds(*fresh,.12),"%s inherited prior owner",name);
+  }
 }
 
 void TestRecipeTable() {
@@ -471,6 +490,7 @@ int main(int argc, char** argv) {
     return 0;
   }
   TestRecipeTable();
+  TestNewOwner();
   TestLiveSpacingAndSingleDecay();
   TestEveryRecipeSoundsThenSilences();
   TestStrikesAreIdentical();
