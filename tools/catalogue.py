@@ -53,17 +53,41 @@ def features(x):
     return np.log([end+1, centroid+1, noise+.001, drop, e[min(441,len(x)-1)]/e[-1]+.001])
 
 
-def distinct(name, sweeps):
+def onset(x, size):
+    # Long tails hide changes to the click (~6 ms) and body (~23 ms).
+    # Use octave bands relative to onset power, with a -60 dB floor.
+    y = np.pad(x[:size], (0, max(0, size-len(x))))
+    power = abs(np.fft.rfft(y*np.hanning(size)))**2
+    bands = np.add.reduceat(power, [0, *2**np.arange(1, int(np.log2(size))-1)])
+    return .5*np.log(bands/max(power.sum(), 1e-12) + 1e-6)
+
+
+def distinct(name, sweeps, attacks=None):
     directions = []
-    for label, sweep in zip('AB', sweeps):
-        if min(np.linalg.norm(sweep[j]-sweep[i]) for i,j in ((0,4),(0,2),(2,4))) < .035:
-            raise ValueError(f'{name}: knob {label} has a dead span')
+    listen = []
+    for axis, (label, sweep) in enumerate(zip('AB', sweeps)):
+        for i,j in ((0,1),(1,2),(2,3),(3,4),(0,4),(0,2),(2,4)):
+            distance=np.linalg.norm(sweep[j]-sweep[i])
+            if np.isfinite(distance) and distance >= .035:
+                continue
+            span = f'{name}: knob {label} {i*25}-{j*25}% ({distance:.4f})'
+            # Keep all existing checks. A weak quarter step needs separate
+            # evidence in the transient and remains on the listening list.
+            if j == i+1 and attacks is not None and np.isfinite(distance):
+                change = max(np.linalg.norm(w[j] - w[i]) for w in attacks[axis])
+                if np.isfinite(change) and change >= .035:
+                    listen.append(f'{span}, onset {change:.4f}')
+                    continue
+            raise ValueError(f'{span} has a dead span')
         directions.append(sweep[-1]-sweep[0])
     a,b = directions
     if np.argmax(abs(a)) == np.argmax(abs(b)):
         residual = b-a*np.dot(a,b)/np.dot(a,a)
         if np.linalg.norm(residual)<.045:
             raise ValueError(f'{name}: knobs A and B track the same feature')
+
+
+    return listen
 
 
 def test():
@@ -74,9 +98,12 @@ def test():
         for i,(name,kind,axis_a,axis_b,_) in enumerate(data):
             try:
                 assert TYPES[int(kind)] and axis_a!=axis_b
-                sweeps = [np.array([features(r.hit(i, **{key:v})) for v in np.linspace(0,1,5)])
-                          for key in ('a','b')]
-                distinct(name, sweeps)
+                hits = [[r.hit(i, **{key:v}) for v in np.linspace(0,1,5)] for key in ('a','b')]
+                sweeps = np.array([[features(x) for x in axis] for axis in hits])
+                attacks = [[np.array([onset(x, n) for x in axis]) for n in (256,1024)]
+                           for axis in hits]
+                for span in distinct(name, sweeps, attacks):
+                    print('Listen:', span)
                 for args in itertools.product((0,1),(0,1),(-1,1),(0,1)):
                     r.hit(i,*args)
                 f = sweeps[0][2]
@@ -86,11 +113,13 @@ def test():
                 defaults.append((name,f))
             except (ValueError, AssertionError) as e:
                 errors.append(f'{name}: {e}')
-    # Both negative controls must trip the same function as production data.
+    # A plateau only at a quarter step must fail even if endpoints differ.
     curve = np.arange(25).reshape(5,5)
-    for control in (curve*0,curve):
+    plateau = np.zeros((5,5))
+    plateau[:,0] = (0,0,2,3,4)
+    for control in (curve*0,curve,plateau,plateau[::-1]):
         try:
-            distinct('control', (curve,control))
+            distinct('control', (curve,control), ([curve],[control]))
         except ValueError as e:
             print('Caught',e)
         else:
