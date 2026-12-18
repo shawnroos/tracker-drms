@@ -448,6 +448,24 @@ void TestNewOwner() {
   }
 }
 
+void TestKickBody() {
+  // Compare the same resonator with and without kick-specific weighting.
+  for (const auto& r : drms::kRecipes) {
+    if (r.type != drms::SoundType::kKick || r.kind != drms::SourceKind::kDrum) continue;
+    auto plain = r;
+    plain.type = drms::SoundType::kTom;
+    auto e = NewEngine();
+    e->Strike(plain, Hit());
+    auto before = RenderSeconds(*e, .25);
+    e->Strike(r, Hit());
+    auto after = RenderSeconds(*e, .25);
+    const double db = Db(Rms(after,265,2426) / Rms(before,265,2426));
+    CHECK(db > 1 && db < 4.5,"%s: body lift %.2f dB",r.name,db);
+    CHECK(std::equal(before.begin(),before.begin()+264,after.begin()),"%s: click changed",r.name);
+    CHECK(std::equal(before.begin()+4410,before.end(),after.begin()+4410),"%s: tail changed",r.name);
+  }
+}
+
 void TestRecipeTable() {
   std::printf("[recipe table]\n");
   CHECK(drms::kNumRecipes == 100, "100 recipes expected, found %d", drms::kNumRecipes);
@@ -491,6 +509,7 @@ int main(int argc, char** argv) {
   }
   TestRecipeTable();
   TestNewOwner();
+  TestKickBody();
   TestLiveSpacingAndSingleDecay();
   TestEveryRecipeSoundsThenSilences();
   TestStrikesAreIdentical();

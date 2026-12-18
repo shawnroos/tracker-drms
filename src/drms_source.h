@@ -96,11 +96,40 @@ class AmpEnvelope {
 // ---------------------------------------------------------------------------
 // Drum source
 // ---------------------------------------------------------------------------
+// Reinforce the first few cycles, not the model's initial pitch snap or
+// long sub tail. Toms share the same resonator but bypass this contour.
+class KickBody {
+ public:
+  void Start(bool enabled) {
+    sample_ = enabled ? 0 : end;
+    if (enabled) {
+      band_.Init();
+      band_.set_f_q<stmlib::FREQUENCY_ACCURATE>(85.f / plaits::kSampleRate, .7f);
+    }
+  }
+
+  void Process(float* out, size_t size) {
+    for (size_t i = 0; i < size && sample_ < end; ++i, ++sample_) {
+      const float body = band_.Process<stmlib::FILTER_MODE_BAND_PASS_NORMALIZED>(out[i]);
+      if (sample_ < onset) continue;
+      const float rise = float(sample_ - onset) / (peak - onset);
+      const float fall = float(end - sample_) / (end - peak);
+      out[i] += body * (.55f * std::min(rise, fall));
+    }
+  }
+
+ private:
+  static constexpr int onset = 265, peak = 529, end = 4410;  // 6, 12, 100 ms
+  int sample_ = end;
+  stmlib::Svf band_;
+};
+
 class DrumSource {
  public:
   // `values` are the recipe values with knobs and decay applied.
-  void Strike(DrumModel model, float note, float accent) {
-    model_ = model;
+  void Strike(const Recipe& recipe, float note, float accent) {
+    model_ = static_cast<DrumModel>(recipe.model);
+    body_.Start(recipe.type == SoundType::kKick && model_ == DrumModel::kAnalogBass);
     f0_ = plaits::NoteToFrequency(note);
     accent_ = accent;
     trigger_ = true;
@@ -124,6 +153,7 @@ class DrumSource {
       case DrumModel::kAnalogBass:
         analog_bass_.Render(false, trigger, accent_, f0_, v[val::kDrumTone], v[val::kDrumDecay],
                             v[val::kAnalogBassAttackFm], v[val::kAnalogBassSelfFm], out, size);
+        body_.Process(out, size);
         break;
       case DrumModel::kSyntheticBass:
         synthetic_bass_.Render(false, trigger, accent_, f0_, v[val::kDrumTone], v[val::kDrumDecay],
@@ -151,6 +181,7 @@ class DrumSource {
   }
 
  private:
+  KickBody body_;
   // Plaits' own post gain for its drum engines.
   static constexpr float kOutputGain = 0.8f;
 
@@ -278,7 +309,7 @@ class Engine {
     rng_ = kDrumSeed;
     switch (recipe.kind) {
       case SourceKind::kDrum:
-        drum_.Strike(static_cast<DrumModel>(recipe.model), note, accent_);
+        drum_.Strike(recipe, note, accent_);
         break;
       case SourceKind::kVoice:
         voice_.Strike(recipe.model, note, new_owner);
