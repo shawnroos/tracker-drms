@@ -443,7 +443,7 @@ dependencies.sh  Makefile  VERSION  LICENSE  README.md  INSTALL.md  REPORT.md
   1. Add a per-block maximum to the emulator's instruction count.
   2. Measure each model alone, then the worst four together with Drive, Filter and Squash on, struck on one block so four model resets coincide.
   3. Record arena use after metadata and one voice.
-  4. If the gate fails, mark the heaviest models as limited and re-measure. The limit is recorded in the recipe so U7's checks can enforce it.
+  4. If the gate fails, give each of the heaviest models a `max_concurrent` value of 1 or 2 in its recipe, or remove it. The U3 allocator enforces the value: when a limited model already holds that many engines, a new hit of that model steals the quietest engine playing that model instead of taking another engine. This covers user-built kits and slot 9, not only factory kits. Re-measure the worst-case scene with the caps in force.
 - **Test scenarios:**
   - The emulator prints instructions per block as mean and maximum for every model and for the worst-case scene.
   - The check fails when the gate threshold is set below the measured maximum (the gate can fail).
@@ -469,7 +469,7 @@ dependencies.sh  Makefile  VERSION  LICENSE  README.md  INSTALL.md  REPORT.md
   - The two knobs' strongest features differ, or the same feature moves in clearly different amounts alongside a second feature.
   - Every recipe at every corner of Knob A, Knob B, Tune and Decay renders finite output under full scale and reaches silence within its declared maximum length.
   - Decay 50 % with Decay Scale at 1x matches the recipe's designed length within 10 %.
-  - A recipe marked limited in U6 is rejected by the kit check if four could sound at once.
+  - A recipe with `max_concurrent` 1 struck on two slots sounds on one engine only; struck four times on slot 9 it holds one engine.
   - The dead-knob recipe and the twin-knob recipe each fail with a message naming the sound and the knob.
 - **Verification:** `make test` passes; the two control recipes fail when switched in.
 
@@ -527,7 +527,6 @@ dependencies.sh  Makefile  VERSION  LICENSE  README.md  INSTALL.md  REPORT.md
   - The codec round-trips the firmware's own factory patches byte for byte.
   - Two deliberately broken patches are rejected (the check can fail).
   - Each kit plays a test pattern in the emulator: audible, finite, peak under full scale.
-  - No kit can sound four limited models at once.
   - The 808 patch equals Init Patch value for value.
 - **Verification:** `make check` passes.
 
@@ -537,7 +536,7 @@ dependencies.sh  Makefile  VERSION  LICENSE  README.md  INSTALL.md  REPORT.md
 - **Requirements:** R22, R32, R33.
 - **Dependencies:** U10, U11.
 - **Files:** `tools/make_release.py`, `tools/test_release.py`, `tools/mutants.py`, `INSTALL.md`, `README.md`, `REPORT.md`, `LICENSE`.
-- **Approach:** Copy the release scripts from Mote and drop sample handling. `INSTALL.md` covers install, the key map, the tiles, the stale value text after a Sound change, and uninstall. `REPORT.md` covers sizes, the CPU table, what was verified on the desktop, and a five-minute device checklist. `mutants.py` gets a new list covering the kit core, effects and metadata.
+- **Approach:** Copy the release scripts from Mote and drop sample handling. `INSTALL.md` covers install, the key map, the tiles, the stale value text after a Sound change, and uninstall. `REPORT.md` covers sizes, the CPU table, what was verified on the desktop, and a five-minute device checklist. The checklist includes the Tune step size: the editor moves a parameter by 1/200 of its range per encoder step, so Tune may not land on exact semitones. `mutants.py` gets a new list covering the kit core, effects and metadata.
 - **Test scenarios:**
   - The zip holds `System/Synths/DRMS.psyn`, `System/Synths/Patches/DRMS/` with five patches, and `INSTALL.md`.
   - The `.psyn` read back from the zip loads in the emulator.
