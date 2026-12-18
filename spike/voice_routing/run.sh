@@ -1,9 +1,9 @@
 #!/bin/sh
 # Builds and runs the voice-routing spike against the firmware's own InstrumentImpl.cpp.
-# CE = a tracker-ce checkout (default: the one the macro synth vendors, tag v1.1.1).
+# CE = a tracker-ce checkout (default: the pinned one in third_party/tracker-ce).
 set -eu
-CE="${CE:-$HOME/projects/tracker-macro-osc/vendor/tracker-ce}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+CE="${CE:-$HERE/../../third_party/tracker-ce}"
 OUT="${TMPDIR:-/tmp}/drms_spike"
 mkdir -p "$OUT"
 SRC="$CE/synth/source/instrument/InstrumentImpl.cpp"

@@ -1,0 +1,10 @@
+/build/
+/dist/
+# Fetched by ./dependencies.sh. third_party/mi is tracked source.
+/third_party/tracker-ce/
+/third_party/tracker-ce.tmp/
+/third_party/toolchain/
+/host/out/
+/.venv/
+__pycache__/
+.DS_Store
