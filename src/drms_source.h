@@ -276,7 +276,8 @@ class Engine {
   void Strike(const Recipe& recipe, const StrikeInput& in) {
     const bool fresh = !active_;
     recipe_ = &recipe;
-    gain_ = in.gain;
+    gain_ = in.gain * (recipe.kind == SourceKind::kGenerator ? .45f :
+                       recipe.kind == SourceKind::kVoice ? .75f : 1.f);
     // Apply velocity only at the output. Varying model accent also changes level.
 
     const float note = recipe.home_pitch + in.pitch_offset + MapTune(recipe, in.tune);
@@ -357,6 +358,10 @@ class Engine {
     float peak = 0.0f;
     for (size_t i = 0; i < n; ++i) {
       // Silence is judged before the attack fade, which starts at zero.
+      // Bound resonant spikes before applying velocity so quiet hits scale identically.
+      const float raw = out[i];
+      if (std::fabs(raw) > .8f)
+        out[i] = std::copysign(1.f - .04f / (std::fabs(raw)-.6f),raw);
       peak = std::max(peak, std::fabs(out[i]) * gain_);
       out[i] *= envelope_.Tick() * gain_;
     }

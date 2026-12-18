@@ -49,13 +49,16 @@ enum class SoundType : uint8_t {
   kCymbal,
   kCowbell,
   kRim,
-  kPerc,
+  kConga,
   kBell,
   kPluck,
   kZap,
-  kNoise,
-  kBass,
+  kTexture,
+  kRide,
   kStab,
+  kClick,
+  kShaker,
+  kVocal,
 };
 
 // A recipe holds up to kNumValues fixed values. What each index means depends
@@ -213,7 +216,6 @@ constexpr size_t CStrLen(const char* s) {
 #define DRMS_KNOB(axis_name, ...) Knob{axis_name, {__VA_ARGS__}}
 
 inline constexpr Recipe kRecipes[] = {
-    // 0: analog bass drum; decay is the model's own.
     {"Analog Kick", SoundType::kKick, SourceKind::kDrum,
      static_cast<uint8_t>(DrumModel::kAnalogBass), 33.0f,
      {0.35f, 0.5f, 0.3f, 0.0f, 0, 0, 0, 0},
@@ -222,38 +224,27 @@ inline constexpr Recipe kRecipes[] = {
      DRMS_KNOB("Click", KnobTarget{val::kDrumTone, 0.1f, 0.8f, 1.0f}),
      12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 0.2f, 0.9f, 1.0f, val::kDrumDecay},
 
-    // 1: 808 six-square hat; decay is the model's own.
+    {"Analog Snare", SoundType::kSnare, SourceKind::kDrum,
+     static_cast<uint8_t>(DrumModel::kAnalogSnare), 51.f,
+     {.5f,.5f,.5f},
+     DRMS_KNOB("Snap", KnobTarget{val::kSnareSnappy,.1f,.95f,1.f}),
+     DRMS_KNOB("Shell", KnobTarget{val::kDrumTone,.05f,.95f,1.f}),
+     9.f, 14.f, 0.f, 16.f, 2.f, .07f, .72f, 1.f, val::kDrumDecay},
+
     {"Closed Hat", SoundType::kHat, SourceKind::kDrum,
      static_cast<uint8_t>(DrumModel::kHatSquare), 58.0f,
      {0.6f, 0.3f, 0.2f, 0, 0, 0, 0, 0},
-     DRMS_KNOB("Noise", KnobTarget{val::kHatNoisiness, 0.0f, 0.8f, 1.0f}),
+     DRMS_KNOB("Noise", KnobTarget{val::kHatNoisiness, 0.03f, 1.0f, 0.5f}),
      DRMS_KNOB("Tone", KnobTarget{val::kDrumTone, 0.3f, 0.9f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 10.0f, 2.0f, 0.05f, 0.6f, 1.0f, val::kDrumDecay},
+     12.0f, 12.0f, 0.0f, 10.0f, 2.0f, 0.01f, 0.32f, 1.0f, val::kDrumDecay},
 
-    // 2: tom from the analog bass drum, tuned over two octaves.
-    {"Floor Tom", SoundType::kTom, SourceKind::kDrum,
-     static_cast<uint8_t>(DrumModel::kAnalogBass), 45.0f,
-     {0.2f, 0.45f, 0.0f, 0.0f, 0, 0, 0, 0},
-     DRMS_KNOB("Punch", KnobTarget{val::kAnalogBassAttackFm, 0.0f, 0.5f, 1.0f}),
-     DRMS_KNOB("Tone", KnobTarget{val::kDrumTone, 0.1f, 0.7f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 0.15f, 0.8f, 1.0f, val::kDrumDecay},
+    {"Open Hat", SoundType::kOpenHat, SourceKind::kDrum,
+     static_cast<uint8_t>(DrumModel::kHatSquare), 58.0f,
+     {0.6f, 0.3f, 0.2f, 0, 0, 0, 0, 0},
+     DRMS_KNOB("Noise", KnobTarget{val::kHatNoisiness, 0.03f, 1.0f, 0.5f}),
+     DRMS_KNOB("Tone", KnobTarget{val::kDrumTone, 0.3f, 0.9f, 1.0f}),
+     12.0f, 12.0f, 0.0f, 10.0f, 2.0f, 0.3f, 0.83f, 1.0f, val::kDrumDecay},
 
-    // 3: Plaits modal engine; carries its own decay (damping).
-    {"Wood Block", SoundType::kRim, SourceKind::kVoice, 20, 60.0f,
-     {0.35f, 0.6f, 0.4f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f},
-     DRMS_KNOB("Struct", KnobTarget{val::kVoiceHarmonics, 0.1f, 0.9f, 1.0f}),
-     DRMS_KNOB("Bright", KnobTarget{val::kVoiceTimbre, 0.2f, 0.9f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 0.02f, 0.5f, 1.0f, val::kVoiceMorph},
-
-    // 4: Plaits two-operator FM; needs the host amp envelope for its decay.
-    {"FM Zap", SoundType::kZap, SourceKind::kVoice, 10, 48.0f,
-     {0.3f, 0.5f, 0.3f, 0.6f, 0.4f, 0.0f, 0.5f, 0.5f},
-     DRMS_KNOB("Ratio", KnobTarget{val::kVoiceHarmonics, 0.1f, 0.7f, 1.0f}),
-     DRMS_KNOB("Index", KnobTarget{val::kVoiceTimbre, 0.2f, 0.8f, 1.0f},
-               KnobTarget{val::kVoiceTimbreEnv, 0.2f, 0.7f, 1.0f}),
-     12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 40.0f, 600.0f, 2.0f, -1},
-
-    // 5: noise clap generator; decay is the tail.
     {"Clap", SoundType::kClap, SourceKind::kGenerator,
      static_cast<uint8_t>(GenModel::kClap), 60.0f,
      {1100.0f, 2.0f, 10.0f, 150.0f, 4.0f, 12.0f, 0.5f, 0},
@@ -261,14 +252,47 @@ inline constexpr Recipe kRecipes[] = {
      DRMS_KNOB("Tone", KnobTarget{val::kClapFreq, 800.0f, 2000.0f, 1.0f}),
      12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 80.0f, 500.0f, 1.0f, val::kClapTail},
 
-    // 6: two-square cowbell generator; decay is the second stage.
     {"Cowbell", SoundType::kCowbell, SourceKind::kGenerator,
      static_cast<uint8_t>(GenModel::kCowbell), 60.0f,
      {540.0f, 800.0f, 1500.0f, 0.8f, 80.0f, 300.0f, 0.25f, 0},
      DRMS_KNOB("Tone", KnobTarget{val::kCowbellFilter, 1000.0f, 2200.0f, 1.0f}),
-     DRMS_KNOB("Detune", KnobTarget{val::kCowbellFreqA, 540.0f, 580.0f, 1.0f},
-               KnobTarget{val::kCowbellFreqB, 800.0f, 860.0f, 1.0f}),
+     DRMS_KNOB("Detune", KnobTarget{val::kCowbellFreqA, 540.0f, 360.0f, 1.0f},
+               KnobTarget{val::kCowbellFreqB, 800.0f, 1240.0f, 1.0f}),
      12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 100.0f, 800.0f, 1.0f, val::kCowbellSlow},
+
+    {"Bronze Cymbal", SoundType::kCymbal, SourceKind::kDrum,
+     static_cast<uint8_t>(DrumModel::kHatRingMod), 49.0f,
+     {0.6f, 0.3f, 0.2f, 0, 0, 0, 0, 0},
+     DRMS_KNOB("Noise", KnobTarget{val::kHatNoisiness, 0.03f, 1.0f, 0.5f}),
+     DRMS_KNOB("Tone", KnobTarget{val::kDrumTone, 0.3f, 0.9f, 1.0f}),
+     12.0f, 12.0f, 0.0f, 10.0f, 2.0f, 0.55f, 0.96f, 1.0f, val::kDrumDecay},
+
+    {"Rim Shot", SoundType::kRim, SourceKind::kVoice, 10, 76.0f,
+     {0.3f, 0.5f, 0.3f, 0.6f, 0.4f, 0.0f, 0.5f, 0.5f},
+     DRMS_KNOB("Ratio", KnobTarget{val::kVoiceHarmonics, 0.1f, 0.7f, 1.0f}),
+     DRMS_KNOB("Index", KnobTarget{val::kVoiceTimbre, 0.2f, 0.8f, 1.0f},
+               KnobTarget{val::kVoiceTimbreEnv, 0.2f, 0.7f, 1.0f}),
+     12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 18.0f, 140.0f, 2.0f, -1},
+
+    {"Floor Tom", SoundType::kTom, SourceKind::kDrum,
+     static_cast<uint8_t>(DrumModel::kAnalogBass), 45.0f,
+     {0.2f, 0.45f, 0.0f, 0.0f, 0, 0, 0, 0},
+     DRMS_KNOB("Punch", KnobTarget{val::kAnalogBassAttackFm, 0.0f, 0.5f, 1.0f}),
+     DRMS_KNOB("Tone", KnobTarget{val::kDrumTone, 0.1f, 0.7f, 1.0f}),
+     12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 0.15f, 0.8f, 1.0f, val::kDrumDecay},
+
+    {"Wood Block", SoundType::kRim, SourceKind::kVoice, 20, 60.0f,
+     {0.35f, 0.6f, 0.4f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f},
+     DRMS_KNOB("Struct", KnobTarget{val::kVoiceHarmonics, 0.1f, 0.9f, 1.0f}),
+     DRMS_KNOB("Bright", KnobTarget{val::kVoiceTimbre, 0.2f, 0.9f, 1.0f}),
+     12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 0.02f, 0.5f, 1.0f, val::kVoiceMorph},
+
+    {"FM Zap", SoundType::kZap, SourceKind::kVoice, 10, 48.0f,
+     {0.3f, 0.5f, 0.3f, 0.6f, 0.4f, 0.0f, 0.5f, 0.5f},
+     DRMS_KNOB("Ratio", KnobTarget{val::kVoiceHarmonics, 0.1f, 0.7f, 1.0f}),
+     DRMS_KNOB("Index", KnobTarget{val::kVoiceTimbre, 0.2f, 0.8f, 1.0f},
+               KnobTarget{val::kVoiceTimbreEnv, 0.2f, 0.7f, 1.0f}),
+     12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 40.0f, 600.0f, 2.0f, -1},
 };
 
 #undef DRMS_KNOB

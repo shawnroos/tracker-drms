@@ -143,22 +143,23 @@ $(BUILD)/host/mi/%.o: $(MI)/%.cc $(ROOT)/Makefile
 
 CORE_HDRS := $(wildcard $(ROOT)/src/drms_*.h) $(ROOT)/host/test_util.h
 
-$(BUILD)/host/test_%: $(ROOT)/host/test_%.cpp $(CORE_HDRS) $(HOST_MI_OBJS) $(ROOT)/Makefile
+$(BUILD)/host/%: $(ROOT)/host/%.cpp $(CORE_HDRS) $(HOST_MI_OBJS) $(ROOT)/Makefile
 	@mkdir -p $(dir $@)
 	$(HOST_CXX) $(HOST_FLAGS) $< $(HOST_MI_OBJS) -o $@
 
-test: $(BUILD)/host/test_sources $(BUILD)/host/test_kit $(BUILD)/host/test_fx
+test: $(VENV)/.ready $(BUILD)/host/render_sound $(BUILD)/host/test_sources $(BUILD)/host/test_kit $(BUILD)/host/test_fx
 	sh $(ROOT)/tools/test_dependencies.sh
 	$(BUILD)/host/test_sources
 	$(BUILD)/host/test_kit
 	$(BUILD)/host/test_fx
+	$(VENV_PY) $(ROOT)/tools/catalogue.py
 
 # ---------------------------------------------------------------------------
 # Verification against the firmware's loader
 # ---------------------------------------------------------------------------
 $(VENV)/.ready:
 	$(PYTHON) -m venv $(VENV)
-	$(VENV)/bin/pip install --quiet --disable-pip-version-check unicorn==2.1.4
+	$(VENV)/bin/pip install --quiet --disable-pip-version-check unicorn==2.1.4 numpy==2.4.2 pillow==12.1.1
 	@touch $@
 
 BASELINES := $(sort $(wildcard $(TRACKER_CE)/synth/prebuilt/*.psyn)) \

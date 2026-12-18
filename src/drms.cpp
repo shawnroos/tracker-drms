@@ -15,7 +15,7 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
   drms::Instrument instrument;
   drms::Stereo fifo{};
   size_t cursor=drms::kBlockSamples;
-  static constexpr int initial[]={0,5,1,1,5,6,3,4,2};
+  static constexpr int initial[]={0,1,2,3,4,5,6,7,8};
   using Context=InstrumentVoiceContext;
   using Layout=Patch::Metadata::EditorLayout;
   using Param=Patch::Metadata::Param;

@@ -24,7 +24,7 @@ int main() {
     k.scale=1;
   };
   reset();
-  k.slots[8].sound=2;
+  k.slots[8].sound=8;
   for(int n=54;n<58;n++) k.Hit(n,n==55?10:127);
   run(84);
   CHECK(k.Count(8)==4,"four pitched notes");

@@ -400,7 +400,7 @@ void TestOneEngineAnyKind() {
 
 void TestRecipeTable() {
   std::printf("[recipe table]\n");
-  CHECK(drms::kNumRecipes == 7, "seven recipes expected, found %d", drms::kNumRecipes);
+  CHECK(drms::kNumRecipes == 11, "eleven recipes expected, found %d", drms::kNumRecipes);
   bool kinds[3] = {false, false, false};
   for (const Recipe& r : drms::kRecipes) kinds[static_cast<int>(r.kind)] = true;
   CHECK(kinds[0] && kinds[1] && kinds[2], "a source kind has no recipe");
