@@ -277,9 +277,7 @@ class Engine {
     const bool fresh = !active_;
     recipe_ = &recipe;
     gain_ = in.gain;
-    // sqrt(gain) is the plain velocity: Plaits' accent follows velocity,
-    // the output gain follows velocity squared.
-    accent_ = 0.4f + 0.6f * std::sqrt(std::min(std::max(in.gain, 0.0f), 1.0f));
+    // Apply velocity only at the output. Varying model accent also changes level.
 
     const float note = recipe.home_pitch + in.pitch_offset + MapTune(recipe, in.tune);
     const float attack_ms = MapAttackMs(recipe, in.attack);
@@ -422,7 +420,7 @@ class Engine {
   const Recipe* recipe_ = nullptr;
   bool active_ = false;
   float gain_ = 1.0f;
-  float accent_ = 1.0f;
+  static constexpr float accent_ = 1.0f;
   float values_[kNumValues] = {};
   int decay_slot_ = -1;
   float decay_value_ = 0.0f;

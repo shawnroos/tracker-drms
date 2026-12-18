@@ -881,7 +881,7 @@ GRID_TILES = 4 * 4                 # kGridRowsCount * kGridColumnsCount
 MAX_SECTION_PARAMS = 30            # kMaxSynthParamStringsCount
 MAX_LIST_STRING = 24               # kMaxSynthListStringLen (with the NUL)
 MAX_GRID_STRING = 8                # kMaxSynthGridStringLen (with the NUL)
-MACRO_TILES = 7                    # 8 macros minus Pressure
+MACRO_TILES = 6                    # DRMS leaves the Velocity tile off the grid
 
 
 def firmware_params(meta):
@@ -1013,7 +1013,7 @@ def check_metadata(m, report, expect):
     slot_seen = set()
     bad = []
     for sec in flat:
-        if len(sec["elements"]) > 9:
+        if len(sec["elements"]) > MAX_SECTION_PARAMS:
             bad.append("%s has %d elements" % (sec["name"], len(sec["elements"])))
         for kind, ident in sec["elements"]:
             if kind == 1:
@@ -1194,7 +1194,7 @@ def run_self_test(path, report):
 
 def run_drms(path, report, json_out=None):
     """Loads DRMS.psyn, checks its header and metadata, and plays one voice."""
-    print("\n[1] DRMS: header, metadata and silence")
+    print("\n[1] DRMS: header, metadata and audio")
     h = Header(open(path, "rb").read())
     report.check(h.code_name == "DRMS" and h.type_id_wave == 701 and h.type_id_play_tracker == 701,
                  "header: code name %r, type ids %d/%d (expected DRMS, 701/701)"
@@ -1202,29 +1202,73 @@ def run_drms(path, report, json_out=None):
     report.check(h.default_voices == 1 and h.max_voices == 1 and h.output_channels == 2,
                  "header: default voices %d, max voices %d, %d output channels (expected 1, 1, 2)"
                  % (h.default_voices, h.max_voices, h.output_channels))
-    want_flags = FLAG_IDLE_SLEEP
+    want_flags = FLAG_IDLE_SLEEP | FLAG_RANDOMIZE
     report.check(h.flags == want_flags,
-                 "header: flags 0x%x (idle sleep only: no sample slots, no voice tick, no randomizer)"
+                 "header: flags 0x%x (idle sleep and randomizer)"
                  % h.flags, "expected 0x%x" % want_flags)
 
     m = Machine(path)
     m.create_metadata()
-    check_metadata(m, report, {
-        "param_count": 1,
-        "tiles": [("Voice", "Voice", "gear", ["Volume"])],
-    })
+    import drms_params
+    check_metadata(m, report, {"param_count": 112, "golden": drms_params,
+        "tiles": [(name, name, "gear", [r[1] for r in drms_params.GOLDEN_PARAMS[start:end]])
+                  for name, start, end in [(f"Slot {s+1}", 10*s, 10*s+10) for s in range(9)]
+                  + [("Voice", 90, 112)]]})
+    macros = m.metadata["macros"]
+    report.check(set(macros) == set(range(6)) and all(
+        macros[i]["modifiers"] == [(pid, 1.)]
+        for i, pid in enumerate((90, 91, 92, 1, 11, 28))), "M1-M6 only, no Velocity target")
+    params = firmware_params(m.metadata)
+    stored = [p["default"] for p in params[:-2]]
+    accepted, values, _ = firmware_deserialize(params, stored, True)
+    report.check(accepted and values[-2] == params[-2]["default"], "short patch inherits missing default")
     voice = m.create_voice(0)
     m.apply_defaults([voice])
-    blocks = []
-    for note in (36, 38, 42, 60, 127):
-        m.note_on(voice, note, 100)
-        blocks.append(m.render(voice))
-    blocks += [m.render(voice) for _ in range(5)]
+    report.check(not m.is_active(voice), "starts idle")
+    m.note_on(voice, 60, 127)
+    m.note_on(voice, 64, 52)
+    blocks = [m.render(voice) for _ in range(6)]
     flat = [v for left, right in blocks for v in left + right]
-    report.check(len(blocks) == 10 and len(flat) == 10 * 2 * BLOCK_SIZE and not any(v != 0.0 for v in flat),
-                 "10 blocks of %d samples x 2 channels, notes sent in between, are exact zeros"
-                 % BLOCK_SIZE)
-    report.check(not m.is_active(voice), "the voice reports idle")
+    report.check(all(math.isfinite(x) and abs(x)<1 for x in flat) and max(map(abs, flat))>.001,
+                 "kick and hat produce finite audible output")
+    report.check(m.is_active(voice), "kit is awake")
+
+    def hit(notes, release=False):
+        m.audio("voice_reset", [voice])
+        for note, velocity in notes:
+            m.note_on(voice, note, velocity)
+        a = m.render(voice)[0]
+        if release:
+            m.note_off(voice, 64)
+        return list(a) + list(m.render(voice)[0])
+
+    kick = hit([(60, 127)])
+    hat = hit([(64, 127)])
+    both = hit([(60, 127), (64, 127)])
+    report.check(any(kick) and any(hat) and
+                 max(abs(x+y-z) for x,y,z in zip(kick,hat,both)) < .00001,
+                 "simultaneous kick and hat sum correctly")
+    report.check(both == hit([(60, 127), (64, 127)], True), "note-off cannot retrigger")
+    quiet = hit([(60, 40)])
+    report.check(abs(max(map(abs,quiet))/max(map(abs,kick)) - (40/127)**2) < .001,
+                 "velocity applied exactly once")
+    labels = []
+    for i,p in m.metadata["params"].items():
+        labels.extend(m.format_param(i, p[key]) for key in ("min","default","max"))
+    axes = []
+    for sound in range(int(m.metadata["params"][0]["max"])+1):
+        m.set_param([voice], 0, sound)
+        axes.append(m.format_param(1, .5))
+        labels.extend([m.format_param(0, sound), axes[-1], m.format_param(2, 1),
+                       m.format_param(3, -1), m.format_param(4, 1)])
+    report.check(axes[0].startswith("Punch") and axes[0]!=axes[1] and
+                 m.format_param(3, .5).endswith("st"), "formatters follow Sound")
+    bad = [s for s in labels if not s or len(s)>23 or "plaits" in s.lower() or "mutable" in s.lower()]
+    report.check(not bad, "formatted values fit the display", str(bad[:3]))
+    m.patch_sets.clear()
+    m.plugin("randomize_patch", [m.host_patch, 1234])
+    report.check({p for p,_,_,_ in m.patch_sets} == {10*i+j for i in range(9) for j in (1,2)}
+                 and all(has and 0<=x<=1 for _,has,x,_ in m.patch_sets), "randomizer only changes axes")
     m.destroy_voice(voice)
     report.check(not m.violations, "no host-callback or memory violations", "; ".join(m.violations[:3]))
     report.info("image %d bytes (code %d, rodata %d, data %d, bss %d); arena in use after metadata and one voice: %d (peak %d)"

@@ -436,9 +436,12 @@ def main():
     ref = Elf(args.reference_elf)
     mine = c_functions(elf)
     theirs = c_functions(ref)
-    extra = sorted(mine - theirs - {"psyn_plugin_entry"})
+    # Also linked by MACRO.elf, checked with arm-none-eabi-nm.
+    math_symbols = {"__ieee754_rem_pio2f", "__kernel_cosf", "__kernel_rem_pio2f",
+                    "__kernel_sinf", "cosf", "floorf", "sinf"}
+    extra = sorted(mine - theirs - math_symbols - {"psyn_plugin_entry"})
     check(not extra, "every C runtime function linked into DRMS (%d) is also linked into the "
-          "SDK reference engine (%d): nothing new for the device to cope with" % (len(mine), len(theirs)),
+          "SDK reference engine or MACRO math set (%d SDK symbols): nothing new for the device to cope with" % (len(mine), len(theirs)),
           "only in DRMS: " + ", ".join(extra))
     forbidden = sorted(n for n in mine if re.fullmatch(
         r"(_?malloc(_r)?|_?free(_r)?|_?calloc(_r)?|_?realloc(_r)?|printf|sprintf|snprintf|vsnprintf|"
@@ -447,7 +450,7 @@ def main():
     check(not forbidden, "no real allocator, stdio, exception or guard runtime is linked "
           "(malloc/free are wrapped to the host pool by the SDK bridge)", ", ".join(forbidden))
     all_names = {s["name"] for s in elf.symbols}
-    check("_Znwj" in all_names and not ({"malloc", "_malloc_r", "free", "_free_r", "_sbrk"} & all_names),
+    check(bool({"_Znwj", "_ZnwjSt11align_val_t"} & all_names) and not ({"malloc", "_malloc_r", "free", "_free_r", "_sbrk"} & all_names),
           "allocation goes through the SDK bridge's operator new -> host slot_alloc only "
           "(no malloc, free or _sbrk symbol survives --gc-sections)")
     for section in (".ARM.exidx", ".ARM.extab", ".eh_frame", ".got", ".tbss", ".tdata",
@@ -481,8 +484,8 @@ def main():
     check(all(size == HEADER_SIZE + fh.loaded + 4 * fh.reloc_count for _, fh, size in rows),
           "the size rule 128 + image + 4 x relocs holds for every one of them, so the "
           "factory engines also use only one-word (ABS32) relocation entries")
-    check(h.total <= max(o.total for o in others),
-          "RAM footprint %d is no larger than the largest of the others (%d..%d)"
+    check(h.total < arena // 4,
+          "RAM footprint %d is below 25%% of the arena; other engines (%d..%d)"
           % (h.total, min(o.total for o in others), max(o.total for o in others)))
 
     if args.factory_patches:

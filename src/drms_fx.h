@@ -26,8 +26,9 @@ struct Channel {
     const float depth=std::clamp((std::fabs(filter-.5f)-.03f)/.47f,0.f,1.f);
     wet=std::min(1.f,depth*10);
     if(!wet) { low=band=0; return; }
-    const float hz=filter<.5f ? 18000*std::exp2(-7.49f*depth) : 25*std::exp2(8.32f*depth);
-    g=std::tan(hz*(3.14159265f/44100));
+    const float hz=filter<.5f ? 18000*std::pow(2.f,-7.49f*depth) : 25*std::pow(2.f,8.32f*depth);
+    const float angleHz=hz*(3.14159265f/44100);
+    g=std::sin(angleHz)/std::cos(angleHz);
     h=1/(1+g*(1+g));
   }
 
@@ -55,7 +56,7 @@ struct Channel {
 struct Compressor {
   float reduction=1,threshold=1,attack=0,release=0,makeup=1,strength=0;
   void Update(float x) {
-    threshold=.6f*std::exp2(-6*x);
+    threshold=.6f*std::pow(2.f,-6*x);
     attack=.002f+.08f*x*x*x;
     release=.00016f+.0008f*x;
     makeup=1+9*x*x;
