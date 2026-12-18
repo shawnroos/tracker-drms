@@ -1,5 +1,6 @@
 """Measure complete audio blocks, including MIDI and parameter callbacks."""
 from unicorn import UC_HOOK_BLOCK
+from psyn_abi import ARENA_SIZE
 
 CYCLES = 1741497
 LIMIT = CYCLES * .60 / 2
@@ -13,11 +14,11 @@ def measure(m, voice, models, recipes=None):
     for slot in range(9):
         m.set_param([voice], slot*10+9, 0)
     hook = m.uc.hook_add(UC_HOOK_BLOCK, m._on_block, begin=m.arena_base,
-                         end=m.arena_base + 1920 * 1024)
+                         end=m.arena_base + ARENA_SIZE)
     m.uc.ctl_flush_tb()
     m.reset_stack_watermark()
 
-    def scene(sound, count, automate=False, send=1):
+    def scene(sound, count, automate=False, send=1, restrike=False):
         m.audio("voice_reset", [voice])
         for i in range(9):
             m.set_param([voice],94+i,send)
@@ -34,6 +35,8 @@ def measure(m, voice, models, recipes=None):
                 # axes, pan, filter and compressor together on a busy block.
                 notes = BURSTS.get(block, ())
                 if block == 6:
+                    if restrike:
+                        notes = BURSTS[2]
                     for i in range(9):
                         for field,x in ((1,.72),(2,.36),(7,.65),(8,.98)):
                             m.set_param([voice], 10*i+field, x)
@@ -50,20 +53,29 @@ def measure(m, voice, models, recipes=None):
             counts.append(m.instructions)
         m.count_instructions = False
         label = f'auto {sound} send={send}' if automate else str([sound]*count)
+        if restrike:
+            label += ' + MIDI'
         row = (label, sum(counts)//len(counts), max(counts))
         results.append(row)
         if not automate:
             print("  CPU %-21s mean %d max %d" % row)
 
     try:
-        for count in (1,4):
+        for i in models:
+            scene(i,1)
+        if models:
+            # Put the most expensive source last, after four different owners.
+            worst = max(zip(models, results), key=lambda item: item[1][2])[0]
             for i in models:
-                scene(i,count)
+                if i != worst:
+                    scene(i,4)
+            scene(worst,4)
         recipes = range(int(m.metadata['params'][0]['max'])+1) if recipes is None else recipes
         start = len(results)
         for i in recipes:
             scene(i,4,True)
             scene(i,4,True,.5)
+            scene(i,4,True,.5,True)
         worst = max(results[start:],key=lambda row: row[2])
         print("  CPU worst of %d automation scenes: %s mean %d max %d" %
               (len(results)-start,*worst))

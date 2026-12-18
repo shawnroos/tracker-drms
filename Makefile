@@ -170,7 +170,7 @@ FACTORY_PATCHES := $(TRACKER_CE)/sd-card/System/Synths/Patches
 
 # Static loader checks and execution of the actual ARM binary.
 $(BUILD)/emu.json: $(BUILD)/DRMS.psyn $(BUILD)/sdk/OXIDE.psyn $(VENV)/.ready \
-                   $(ROOT)/tools/psyn_check.py $(ROOT)/tools/psyn_emu.py $(ROOT)/tools/drms_params.py $(ROOT)/tools/drms_gate.py
+                   $(wildcard $(ROOT)/tools/psyn_*.py $(ROOT)/tools/drms_*.py)
 	$(PYTHON) $(ROOT)/tools/psyn_check.py --psyn $(BUILD)/DRMS.psyn \
 	  --elf $(BUILD)/DRMS.elf --map $(BUILD)/DRMS.map --tracker-ce $(TRACKER_CE) \
 	  --toolchain $(TOOLCHAIN) --reference-elf $(BUILD)/sdk/OXIDE.elf \
