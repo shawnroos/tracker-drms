@@ -13,6 +13,7 @@ from psyn_emu import Machine, firmware_deserialize, firmware_params
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'patches'))
 from kits import KITS, SHOWCASE, steps
+from pitch import pitch_settings
 
 BUILD = ROOT/'build'
 OUT = BUILD/'patches'
@@ -100,6 +101,7 @@ def main():
     for name,(sounds,overrides) in KITS.items():
         assert len(sounds)==(0 if name=='808' else 9)
         changes={f'{i} Sound':names[s] for i,s in enumerate(sounds,1)}
+        changes.update(pitch_settings(name, sounds))
         changes.update(overrides)
         data=encode(m.metadata,changes)
         dest=OUT/(name+'.patch')

@@ -1,4 +1,4 @@
-"""Offline listening desk. One dry hit, four five-stop sweeps and the factory kit demos."""
+"""Offline listening desk: dry hits, pitch comparisons, sweeps and factory kit demos."""
 import shutil
 import wave
 from html import escape
@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from catalogue import Renderer, TYPES, features, rows
 from make_patches import BUILD, KITS, ROOT, SHOWCASE
+from pitch import DROPS, kit_drop
 
 OUT=BUILD/'audition'
 
@@ -26,11 +27,17 @@ def save(path, hits):
         wav.writeframes((np.concatenate(frames)*32767).astype('<i2').tobytes())
 
 
+def slot_label(kit, number, sound):
+    drop = kit_drop(kit,sound)
+    label = f'{number} {sound}'
+    return label if not drop else f'{label} (+{drop[0]:g} st, {drop[1]} ms)'
+
+
 def verify(folder):
     page=(folder/'index.html').read_text()
     assert page.count('<article ')==100+len(KITS)
     assert len(KITS)==32
-    expected=[f'{i}-{tag}.wav' for i in range(100) for tag in ('hit','a','b','decay','tune')]
+    expected=[f'{i}-{tag}.wav' for i in range(100) for tag in ('hit','a','b','decay','tune','drop')]
     for file in expected+[name+'.wav' for name in KITS]:
         assert f'data-wav="{file}"' in page, file
         with wave.open(str(folder/file),'rb') as wav:
@@ -53,7 +60,7 @@ def main():
             demos.append(f'<section><h2>{escape(family)}</h2>')
             previous=family
         shutil.copyfile(BUILD/(name+'.wav'),OUT/(name+'.wav'))
-        slots=' · '.join(f'{i} {sound}' for i,sound in enumerate(deck or [r[0] for r in data[:9]],1))
+        slots=' · '.join(slot_label(name,i,sound) for i,sound in enumerate(deck or [r[0] for r in data[:9]],1))
         demos.append(f'<article class="kit" data-name="Kit: {name}">'
                      f'<button class="hit" data-wav="{name}.wav">{name}</button>'
                      f'<span>{bpm} BPM</span><details><summary>{escape(description)}</summary>'
@@ -78,6 +85,11 @@ def main():
                     hits=[r.hit(i,**{key:v}) for v in np.linspace(-1 if key=='tune' else 0,1,5)]
                     save(OUT/f'{i}-{key}.wav',hits)
                     controls.append(f'<button data-wav="{i}-{key}.wav" aria-label="{title}: sweep {label}">{label}</button>')
+                depth,ms=DROPS[name]
+                bent=r.hit(i,pitch=depth,ms=ms)
+                save(OUT/f'{i}-drop.wav',[x,bent,x,bent])
+                label=f'{title}: Drop off, then +{depth:g} st / {ms} ms'
+                controls.append(f'<button data-wav="{i}-drop.wav" aria-label="{label}" title="{label}">Drop</button>')
                 sections.append(f'<article data-id="{i}" data-name="{title}"><button class="hit" data-wav="{i}-hit.wav"><small>{i+1:02}</small> {title}</button>'
                                 f'<span>{length/44.1:.0f} ms · {(centroid-1)*44.1/2048:.1f} kHz</span>'
                                 f'<div>{"".join(controls)}</div><button class="pick" aria-pressed="false" aria-label="Shortlist {title}">☆</button></article>')
@@ -85,7 +97,7 @@ def main():
     template=Path(__file__).with_name('audition.html').read_text()
     (OUT/'index.html').write_text(template.replace('<!--kits-->',''.join(demos)).replace('<!--list-->',''.join(sections)))
     verify(OUT)
-    print(500+len(KITS),'audio clips verified:',OUT/'index.html')
+    print(600+len(KITS),'audio clips verified:',OUT/'index.html')
 
 
 if __name__=='__main__':

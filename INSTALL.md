@@ -1,6 +1,12 @@
-# DRMS 0.1.0 · Tracker+ and Tracker Mini
+# DRMS 0.2.0 · Tracker+ and Tracker Mini
 
 **Desktop-tested candidate for Tracker Community Edition 1.1.1.** Not yet tested on hardware or approved by ear. No firmware changes or samples are required. Back up the card, power down the Tracker and start at low volume.
+
+## Pitch drop
+
+Each slot has Pitch Env and Pitch Decay after Tune. Try the 909 kick at +24 st and 12 ms. Lower Pitch Env to Off to compare. For a longer bend, try the Deep Tom in Sunday Dub. The 808 and Init keep the extra envelope off.
+
+Version 0.1 patches retain their original controls; the new envelope starts off. The firmware resets its Voice Sleep switch to On when opening an older patch. Keep backups before saving in 0.2.
 
 ## Install
 
@@ -10,7 +16,7 @@ Check the SD card's root before copying. CE uses **System** first and falls back
 
 ```sh
 CARD=/Volumes/TRACKER
-unzip -n DRMS-0.1.0.zip 'System/*' -d "$CARD"
+unzip -n DRMS-0.2.0.zip 'System/*' -d "$CARD"
 ```
 
 - **Hidden .system only:** Extract the zip on your computer, not on the card. Copy `System/Synths/DRMS.psyn` to `.system/Synths/` and the 32 files in `System/Synths/Patches/DRMS/` to `.system/Synths/Patches/DRMS/`. Create only the DRMS patch folder if needed. **Do not create System**: it would hide the files CE already uses.
@@ -54,7 +60,7 @@ Voice holds Decay Scale, Squash, Drive, Volume, the nine sends for each effect a
 Back up your patches. An update replaces the 32 factory names, so rename personal versions first. On a **System** card only, with CARD set as above:
 
 ```sh
-unzip -o DRMS-0.1.0.zip 'System/*' -d "$CARD"
+unzip -o DRMS-0.2.0.zip 'System/*' -d "$CARD"
 ```
 
 On a hidden card repeat the manual copy, replacing only the matching files. To uninstall, back up projects and patches that rely on DRMS, then remove only DRMS.psyn and the 32 supplied .patch files from the active synth directory. Leave your own patches and other engines alone.
