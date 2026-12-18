@@ -18,10 +18,12 @@ def measure(m, voice, models, recipes=None):
     m.uc.ctl_flush_tb()
     m.reset_stack_watermark()
 
-    def scene(sound, count, automate=False, send=1, restrike=False):
+    def scene(sound, count, automate=False, send=1, restrike=False, bend=False):
         m.audio("voice_reset", [voice])
         for i in range(9):
             m.set_param([voice],94+i,send)
+            m.set_param([voice],112+2*i,5 if bend else 1)
+            m.set_param([voice],113+2*i,100 if bend else 12)
             for field,x in ((0,sound),(1,.5),(2,.5),(7,0),(8,.55 if automate else .85)):
                 m.set_param([voice], 10*i+field, x)
         for pid in (91,92):
@@ -55,6 +57,8 @@ def measure(m, voice, models, recipes=None):
         label = f'auto {sound} send={send}' if automate else str([sound]*count)
         if restrike:
             label += ' + MIDI'
+        if bend:
+            label += ' + pitch'
         row = (label, sum(counts)//len(counts), max(counts))
         results.append(row)
         if not automate:
@@ -76,6 +80,7 @@ def measure(m, voice, models, recipes=None):
             scene(i,4,True)
             scene(i,4,True,.5)
             scene(i,4,True,.5,True)
+            scene(i,4,True,.5,True,True)
         worst = max(results[start:],key=lambda row: row[2])
         print("  CPU worst of %d automation scenes: %s mean %d max %d" %
               (len(results)-start,*worst))

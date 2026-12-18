@@ -27,6 +27,8 @@ CHANGES = {
         ('age*kBlockSamples<882','false','recent hits protected'),
         ('fadeSamples=8*','fadeSamples=16*','choke within 3 ms'),
         ('!SameOwner(current, hit)', 'false', 'fresh stolen owner'),
+        ('p.pitch_env,p.pitch_decay_ms', '0,p.pitch_decay_ms','pitch routed to slot'),
+        ('const HitData next = pending;', 'HitData next = pending; next.input.pitch_decay_ms = 1;', 'queued pitch latched'),
         ('pending = hit;', 'pending = {};','queued hit retains strike parameters'),
         ('p.sound,0,int', '0,0,int', 'selected recipe after retrigger'),
         ('dst[i] += x;', 'dst[i] += 0;', 'same-step hits retained'),

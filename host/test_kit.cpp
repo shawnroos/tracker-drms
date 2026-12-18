@@ -138,6 +138,28 @@ int main() {
   CHECK(HitGain(1)>0.031 && HitGain(1)<0.032,"velocity floor");
   run(30000);
   CHECK(!k.Active()&&!audible(0),"idle");
+  reset();
+  k.Hit(60,127);
+  run(25);
+  k.slots[0].pitch_env=24;
+  k.slots[0].pitch_decay_ms=35;
+  k.Hit(60,127);
+  // A queued hit owns its initial pitch and time, not the next row's.
+  k.slots[0].pitch_env=0;
+  k.slots[0].pitch_decay_ms=1;
+  run(24);
+  auto bent=out[0];
+  reset();
+  k.slots[0].pitch_env=24;
+  k.slots[0].pitch_decay_ms=35;
+  k.Hit(60,127);
+  run(16);
+  CHECK(out[0]==bent && audible(0),"queued pitch latched");
+  reset();
+  k.Hit(60,127);
+  run(16);
+  CHECK(out[0]!=bent,"pitch routed to slot");
+
   for (int sound : {9,10,90,93}) {
     auto attack = [&](bool steal) {
       reset();

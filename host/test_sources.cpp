@@ -448,6 +448,55 @@ void TestNewOwner() {
   }
 }
 
+void TestPitchDrop() {
+  for (float ms : {1.f,12.f,100.f}) {
+    drms::PitchDrop drop;
+    drop.Start(48,ms);
+    const float blocks = ms * kSampleRate / (1000.f * kBlock);
+    for (int i=0; i<=std::ceil(blocks)+1; ++i) {
+      float x = std::max(0.f,1.f-i/blocks);
+      float actual = drop.Next();
+      CHECK(std::abs(actual-48*x*x*x)<.001f && (i<blocks || actual==0),
+            "pitch contour %g ms block %d: %.5f st",ms,i,actual);
+    }
+  }
+  auto engine = NewEngine();
+  for (const auto& r : drms::kRecipes) {
+    auto render = [&](float depth, float ms, float tune=0.f) {
+      auto in = Hit();
+      in.pitch_env = depth;
+      in.pitch_decay_ms = ms;
+      in.tune = tune;
+      engine->Stop();
+      engine->Strike(r,in);
+      return RenderSeconds(*engine,.18);
+    };
+    auto dry = render(0,1);
+    auto snap = render(24,3);
+    auto fall = render(24,60);
+    CHECK(dry == render(0,100), "%s: pitch bypass", r.name);
+    CHECK(snap != dry && fall != snap, "%s: depth and time audible", r.name);
+    CHECK(snap == render(24,3), "%s: pitch restarts", r.name);
+    for (float tune : {-1.f,1.f}) {
+      for (float ms : {1.f,100.f}) {
+        auto x = render(48,ms,tune);
+        CHECK(AllFinite(x) && Peak(x)<1, "%s: bounded pitch extremes",r.name);
+      }
+    }
+  }
+  // A pitched tom has enough cycles to measure the descent independently
+  // of the pitch control math. Disable its built-in Punch for this probe.
+  auto in = Hit();
+  in.knob_a = 0;
+  in.pitch_env = 36;
+  in.pitch_decay_ms = 100;
+  engine->Strike(*Find("Floor Tom"),in);
+  auto x = RenderSeconds(*engine,.35);
+  const double early = CrossingFrequency(x,0,1000);
+  const double late = CrossingFrequency(x,5100,13000);
+  CHECK(early>2*late && std::fabs(late-110)<2,"tom pitch %.1f -> %.1f Hz",early,late);
+}
+
 void TestKickBody() {
   // Compare the same resonator with and without kick-specific weighting.
   for (const auto& r : drms::kRecipes) {
@@ -510,6 +559,7 @@ int main(int argc, char** argv) {
   TestRecipeTable();
   TestNewOwner();
   TestKickBody();
+  TestPitchDrop();
   TestLiveSpacingAndSingleDecay();
   TestEveryRecipeSoundsThenSilences();
   TestStrikesAreIdentical();

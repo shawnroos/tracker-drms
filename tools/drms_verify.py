@@ -63,6 +63,27 @@ def check_owners(m, voice, report):
                          f"recipe {sound}: independent of pre-{action} owner")
 
 
+def check_pitch(m, voice, report):
+    for slot, note in enumerate((60,62,64,65,67,69,71,72,55)):
+        env = 112 + slot*2
+        def hit(depth, ms):
+            m.audio("voice_reset", [voice])
+            m.apply_defaults([voice])
+            m.set_param([voice], env, depth)
+            m.set_param([voice], env+1, ms)
+            m.note_on(voice, note, 127)
+            return flatten([m.render(voice) for _ in range(14)])
+        dry = hit(1, 1)
+        fast = hit(3, 3)
+        slow = hit(3, 60)
+        report.check(dry == hit(1, 100) and dry != fast and fast != slow and
+                     all(math.isfinite(v) for v in fast+slow) and
+                     m.format_param(env, 1) == "Off" and
+                     m.format_param(env, 3) == "+24.0 st" and
+                     m.format_param(env+1, 12) == "12.0 ms",
+                     f"slot {slot+1}: pitch amount, time, bypass and units")
+
+
 def run_drms(path, report, json_out=None):
     """Loads DRMS.psyn, checks its header and metadata, and plays one voice."""
     print("\n[1] DRMS: header, metadata and audio")
@@ -81,8 +102,8 @@ def run_drms(path, report, json_out=None):
     m = Machine(path)
     m.create_metadata()
     import drms_params
-    check_metadata(m, report, {"param_count": 112, "golden": drms_params,
-        "tiles": [(name, label, icon, [r[1] for r in drms_params.GOLDEN_PARAMS[i*10:(i+1)*10 if i<9 else 112]])
+    check_metadata(m, report, {"param_count": 130, "golden": drms_params,
+        "tiles": [(name, label, icon, drms_params.page(i))
                   for i,(name,label,icon) in enumerate([
                       ("1 Kick", "Kick", "kick"), ("2 Snare", "Snare", "snare"),
                       ("3 Closed Hihat", "Hihat", "hihat"), ("4 Open Hihat", "Hihat", "hihat"),
@@ -96,6 +117,11 @@ def run_drms(path, report, json_out=None):
         macros[i]["modifiers"] == [(pid, 1.)]
         for i, pid in enumerate((90, 91, 92, 1, 11, 28))), "M1-M6 only, no Velocity target")
     params = firmware_params(m.metadata)
+    for sleep in (0,1):
+        old = [p["default"] for p in params[:112]] + [sleep]
+        accepted, migrated, _ = firmware_deserialize(params, old, True)
+        report.check(accepted and len(migrated)==131 and migrated == [p["default"] for p in params],
+                     f"0.1 patch, Voice Sleep {sleep}: new pitch controls start neutral")
     stored = [p["default"] for p in params[:-2]]
     accepted, values, _ = firmware_deserialize(params, stored, True)
     report.check(accepted and values[-2] == params[-2]["default"], "short patch inherits missing default")
@@ -152,7 +178,8 @@ def run_drms(path, report, json_out=None):
     m.note_on(voice, 72, 127)
     left, right = m.render(voice)
     report.check(all(math.isfinite(x) for x in left+right) and any(right),
-                 "all 112 controls changed before one render")
+                 "all 130 controls changed before one render")
+    check_pitch(m, voice, report)
     check_owners(m, voice, report)
     from drms_gate import measure, LIMIT, TARGET
     results, stack = measure(m, voice, drms_params.MODELS)

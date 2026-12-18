@@ -56,7 +56,9 @@ struct StrikeInput {
   float decay = 0.5f;         // 0..1
   float knob_a = 0.0f;        // 0..1
   float knob_b = 0.0f;        // 0..1
-  float decay_scale = 1.0f;   // multiplies the mapped decay
+  float decay_scale = 1.0f;  // multiplies the mapped amplitude or model decay
+  float pitch_env = 0.0f;    // semitones above the tuned note
+  float pitch_decay_ms = 12.0f;
 };
 
 // Output below this is treated as silence: 3 steps of a 16-bit sample.
@@ -94,8 +96,28 @@ class AmpEnvelope {
 };
 
 // ---------------------------------------------------------------------------
-// Drum source
+// Pitch transient shared by all source types
 // ---------------------------------------------------------------------------
+// Evaluate a cubic at the 12-sample control rate, independently of amp decay.
+class PitchDrop {
+ public:
+  void Start(float depth, float ms) {
+    depth_ = std::clamp(depth, 0.f, 48.f);
+    phase_ = depth_ > 0 ? 1.f : 0.f;
+    step_ = (1000.f * kBlockSamples / plaits::kSampleRate) / std::clamp(ms, 1.f, 100.f);
+  }
+
+  float Next() {
+    if (phase_ <= 0) return 0;
+    const float x = phase_;
+    phase_ = std::max(0.f, x - step_);
+    return depth_ * x * x * x;
+  }
+
+ private:
+  float depth_ = 0, phase_ = 0, step_ = 0;
+};
+
 // Reinforce the first few cycles, not the model's initial pitch snap or
 // long sub tail. Toms share the same resonator but bypass this contour.
 class KickBody {
@@ -144,36 +166,37 @@ class DrumSource {
     }
   }
 
-  void Render(const float* v, float* out, size_t size) {
+  void Render(const float* v, float pitch, float* out, size_t size) {
+    const float f0 = pitch > 0 ? std::min(.499f, f0_ * stmlib::SemitonesToRatio(pitch)) : f0_;
     const bool trigger = trigger_;
     trigger_ = false;
     float* temp1 = temp_;
     float* temp2 = temp_ + plaits::kMaxBlockSize;
     switch (model_) {
       case DrumModel::kAnalogBass:
-        analog_bass_.Render(false, trigger, accent_, f0_, v[val::kDrumTone], v[val::kDrumDecay],
+        analog_bass_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
                             v[val::kAnalogBassAttackFm], v[val::kAnalogBassSelfFm], out, size);
         body_.Process(out, size);
         break;
       case DrumModel::kSyntheticBass:
-        synthetic_bass_.Render(false, trigger, accent_, f0_, v[val::kDrumTone], v[val::kDrumDecay],
+        synthetic_bass_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
                                v[val::kSyntheticBassDirtiness], v[val::kSyntheticBassFmEnvAmount],
                                v[val::kSyntheticBassFmEnvDecay], out, size);
         break;
       case DrumModel::kAnalogSnare:
-        analog_snare_.Render(false, trigger, accent_, f0_, v[val::kDrumTone], v[val::kDrumDecay],
+        analog_snare_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
                              v[val::kSnareSnappy], out, size);
         break;
       case DrumModel::kSyntheticSnare:
-        synthetic_snare_.Render(false, trigger, accent_, f0_, v[val::kDrumTone], v[val::kDrumDecay],
+        synthetic_snare_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
                                 v[val::kSnareSnappy], out, size);
         break;
       case DrumModel::kHatSquare:
-        hat_square_.Render(false, trigger, accent_, f0_, v[val::kDrumTone], v[val::kDrumDecay],
+        hat_square_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
                            v[val::kHatNoisiness], temp1, temp2, out, size);
         break;
       case DrumModel::kHatRingMod:
-        hat_ring_.Render(false, trigger, accent_, f0_, v[val::kDrumTone], v[val::kDrumDecay],
+        hat_ring_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
                          v[val::kHatNoisiness], temp1, temp2, out, size);
         break;
     }
@@ -225,12 +248,13 @@ class VoiceSource {
       last_high_ = false;
     }
     patch_.engine = model;
-    patch_.note = note;
+    note_ = note;
     voice_.ResetLPG();
     pending_ = true;
   }
 
-  void Render(const float* v, float* out, size_t size) {
+  void Render(const float* v, float pitch, float* out, size_t size) {
+    patch_.note = note_ + pitch;
     // A strike needs one block with the trigger low before the rising edge.
     bool high = false;
     if (pending_ && !last_high_) {
@@ -264,6 +288,7 @@ class VoiceSource {
  private:
   static constexpr int kSilentBlocks = static_cast<int>(0.25f * 44100.0f / plaits::kBlockSize);
 
+  float note_ = 0;
   plaits::Voice voice_;
   alignas(16) char engine_ram_[16384];
   plaits::Patch patch_;
@@ -305,6 +330,7 @@ class Engine {
       values_[decay_slot_] = decay;
     }
     envelope_.Start(attack_ms, amp_decay, decay);
+    pitch_.Start(in.pitch_env, in.pitch_decay_ms);
 
     rng_ = kDrumSeed;
     switch (recipe.kind) {
@@ -341,6 +367,8 @@ class Engine {
       std::fill(out, out + n, 0.0f);
       return;
     }
+    const float pitch = pitch_.Next();
+    const bool knobs_changed = smoothing_;
     if (smoothing_) {
       smoothing_ = false;
       for (int i=0; i<kNumValues; ++i) {
@@ -353,13 +381,12 @@ class Engine {
           smoothing_ = true;
         }
       }
-      if (recipe_->kind == SourceKind::kGenerator) UpdateGenerator();
     }
     switch (recipe_->kind) {
       case SourceKind::kDrum: {
         const uint32_t outer = stmlib::Random::state();
         stmlib::Random::Seed(rng_);
-        drum_.Render(values_, out, n);
+        drum_.Render(values_, pitch, out, n);
         rng_ = stmlib::Random::state();
         stmlib::Random::Seed(outer);
         break;
@@ -367,12 +394,17 @@ class Engine {
       case SourceKind::kVoice: {
         const uint32_t outer = stmlib::Random::state();
         stmlib::Random::Seed(rng_);
-        voice_.Render(values_, out, n);
+        voice_.Render(values_, pitch, out, n);
         rng_ = stmlib::Random::state();
         stmlib::Random::Seed(outer);
         break;
       }
       case SourceKind::kGenerator:
+        // Restore the exact tuned frequency on the first settled block.
+        if (knobs_changed || pitch > 0 || generator_bent_) {
+          generator_bent_ = pitch > 0;
+          UpdateGenerator(pitch);
+        }
         if (recipe_->model == static_cast<uint8_t>(GenModel::kClap)) {
           clap_.Render(out, n);
         } else {
@@ -420,19 +452,21 @@ class Engine {
   }
 
   // The generator values that can change while a sound plays.
-  void UpdateGenerator() {
+  void UpdateGenerator(float pitch) {
+    const float ratio = pitch > 0 ? pitch_ratio_ * stmlib::SemitonesToRatio(pitch) : pitch_ratio_;
     const float* v = values_;
     if (recipe_->model == static_cast<uint8_t>(GenModel::kClap)) {
-      clap_.Update(v[val::kClapFreq] * pitch_ratio_, v[val::kClapQ], v[val::kClapSpacing]);
+      clap_.Update(v[val::kClapFreq] * ratio, v[val::kClapQ], v[val::kClapSpacing]);
     } else {
-      cowbell_.Update(v[val::kCowbellFreqA] * pitch_ratio_, v[val::kCowbellFreqB] * pitch_ratio_,
-                      v[val::kCowbellFilter] * pitch_ratio_, v[val::kCowbellQ]);
+      cowbell_.Update(v[val::kCowbellFreqA] * ratio, v[val::kCowbellFreqB] * ratio,
+                      v[val::kCowbellFilter] * ratio, v[val::kCowbellQ]);
     }
   }
 
   void StrikeGenerator(const Recipe& r, float note) {
     const float ratio = stmlib::SemitonesToRatio(note - r.home_pitch);
     pitch_ratio_ = ratio;
+    generator_bent_ = false;
     const float* v = values_;
     if (r.model == static_cast<uint8_t>(GenModel::kClap)) {
       clap_.Strike(v[val::kClapFreq] * ratio, v[val::kClapQ], v[val::kClapSpacing],
@@ -459,6 +493,8 @@ class Engine {
   int age_blocks_ = 0;
   int silent_blocks_ = 0;
   AmpEnvelope envelope_;
+  PitchDrop pitch_;
+  bool generator_bent_ = false;
 
   DrumSource drum_;
   VoiceSource voice_;

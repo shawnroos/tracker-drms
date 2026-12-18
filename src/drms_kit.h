@@ -17,6 +17,7 @@ struct Slot {
   int sound=0, chokes=0; // target is one-based, zero disables
   float a=.5f,b=.5f,tune=0,attack=0,decay=.5f;
   float level=1,pan=0,filter=.5f,drive=1,squash=1;
+  float pitch_env=0, pitch_decay_ms=12;
 };
 using Block=std::array<float,kBlockSamples>;
 using SlotBlock=std::array<Block,9>;
@@ -153,7 +154,8 @@ class Kit {
       for(auto& lane:pool_) if(lane.Owner().slot==p.chokes-1) lane.Cut();
     const auto& recipe=kRecipes[std::clamp(p.sound,0,int(std::size(kRecipes))-1)];
     HitData hit{s,note,&recipe,{s==8 ? note-60.f : 0.f,HitGain(velocity),
-                                p.tune,p.attack,p.decay,p.a,p.b,scale}};
+                                p.tune,p.attack,p.decay,p.a,p.b,scale,
+                                p.pitch_env,p.pitch_decay_ms}};
     Allocate(hit).Schedule(hit, ++sequence_);
   }
 

@@ -13,6 +13,19 @@ for i, name in enumerate(('Decay Scale','Squash','Drive','Volume')):
 for i in range(18):
     GOLDEN_PARAMS.append((94+i, ('Squash' if i<9 else 'Drive')+f' {i%9+1}',0,1,1))
 
+# A stored 1 is unison (the former Voice Sleep position); one unit = one octave.
+for i in range(9):
+    GOLDEN_PARAMS.append((112+2*i, f'{i+1} Pitch Env', 1, 5, 1))
+    GOLDEN_PARAMS.append((113+2*i, f'{i+1} Pitch Decay', 1, 100, 12))
+
+
+def page(slot):
+    if slot == 9:
+        return [p[1] for p in GOLDEN_PARAMS[90:112]]
+    fields = list(FIELDS)
+    fields[4:4] = ['Pitch Env', 'Pitch Decay']
+    return [f'{slot+1} {field}' for field in fields]
+
 
 def compare(params):
     return [f'{i}: {params.get(i)} != {name,lo,hi,value}'

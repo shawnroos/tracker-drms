@@ -24,8 +24,8 @@ class Renderer:
         if self.p.wait():
             raise RuntimeError('renderer failed')
 
-    def hit(self, i, a=.5, b=.5, tune=0, decay=.5):
-        self.p.stdin.write(f'{i} {a} {b} {tune} {decay}\n'.encode())
+    def hit(self, i, a=.5, b=.5, tune=0, decay=.5, pitch=0, ms=12):
+        self.p.stdin.write(f'{i} {a} {b} {tune} {decay} {pitch} {ms}\n'.encode())
         self.p.stdin.flush()
         n, = struct.unpack('<i', self.p.stdout.read(4))
         if n < 1:
@@ -104,6 +104,8 @@ def test():
                     print('Listen:', span)
                 for args in itertools.product((0,1),(0,1),(-1,1),(0,1)):
                     r.hit(i,*args)
+                for tune,ms in itertools.product((-1,1),(1,100)):
+                    r.hit(i, tune=tune, pitch=48, ms=ms)
                 f = sweeps[0][2]
                 for other,x in defaults:
                     if np.linalg.norm(x-f)<.06:

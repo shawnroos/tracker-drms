@@ -68,7 +68,7 @@ def test(path):
         m.apply_defaults([voice])
         m.note_on(voice,60,127)
         left,_=m.render(voice)
-        assert max(map(abs,left))>.001 and len(m.metadata['params'])==112
+        assert max(map(abs,left))>.001 and len(m.metadata['params'])==130
         m.destroy_voice(voice)
         assert not m.violations and not m.forbidden_calls
 

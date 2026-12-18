@@ -175,7 +175,7 @@ $(BUILD)/emu.json: $(BUILD)/DRMS.psyn $(BUILD)/sdk/OXIDE.psyn $(VENV)/.ready \
 	  --elf $(BUILD)/DRMS.elf --map $(BUILD)/DRMS.map --tracker-ce $(TRACKER_CE) \
 	  --toolchain $(TOOLCHAIN) --reference-elf $(BUILD)/sdk/OXIDE.elf \
 	  --reference-psyn $(BUILD)/sdk/OXIDE.psyn --factory-patches $(FACTORY_PATCHES) \
-	  --expect-param-count 112
+	  --expect-param-count 130
 	$(VENV_PY) $(ROOT)/tools/psyn_emu.py $(BUILD)/DRMS.psyn --map $(BUILD)/DRMS.map \
 	  $(addprefix --baseline ,$(BASELINES)) --json $(BUILD)/emu.json.tmp
 	@mv $(BUILD)/emu.json.tmp $@

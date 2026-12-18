@@ -5,7 +5,7 @@
 namespace drms::params {
 enum class Field {
   Sound, KnobA, KnobB, Tune, Attack, Decay, Level, Pan, Filter, Chokes,
-  Scale, Squash, Drive, Volume, SquashSend, DriveSend
+  Scale, Squash, Drive, Volume, SquashSend, DriveSend, PitchEnv, PitchDecay
 };
 
 struct Spec {
@@ -37,7 +37,14 @@ inline constexpr Spec sends[] = {
 inline constexpr int stripSize = std::size(strip);
 inline constexpr int voiceStart = slots * stripSize;
 inline constexpr int sendStart = voiceStart + std::size(master);
-inline constexpr int count = sendStart + slots * std::size(sends);
+// 0.1 files put Voice Sleep at 112. One means unison; zero is outside
+// the new range and CE restores the default. Each further unit is an octave.
+inline constexpr Spec pitch[] = {
+  {Field::PitchEnv,"Pitch Env",1,1,5}, {Field::PitchDecay,"Pitch Decay",12,1,100}
+};
+inline constexpr int pitchStart = sendStart + slots * std::size(sends);
+inline constexpr int count = pitchStart + slots * std::size(pitch);
+constexpr float Semitones(float stored) { return (stored - 1.f) * 12.f; }
 
 inline constexpr auto table = [] {
   std::array<Spec,count> result{};
@@ -57,6 +64,12 @@ inline constexpr auto table = [] {
       result[id++] = p;
     }
   }
+  for (int s=0; s<slots; ++s) {
+    for (auto p : pitch) {
+      p.slot = s;
+      result[id++] = p;
+    }
+  }
   return result;
 }();
 
@@ -65,7 +78,7 @@ constexpr int Id(Field field, int slot=0) {
     if (table[i].field == field && table[i].slot == slot) return i;
   return -1;
 }
-static_assert(count == 112 && Id(Field::Sound) == 0);
+static_assert(Id(Field::Sound) == 0 && Id(Field::PitchEnv) == 112 && count == 130);
 
 struct Macro {
   int target;

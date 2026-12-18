@@ -13,7 +13,14 @@ namespace polysynth {
 namespace params = drms::params;
 using params::Field;
 enum class DrmsId : int { First=0, Last=params::count-1 };
+} // namespace polysynth
 
+// The SDK's automatic scan stops at 127. The actual callback IDs are ints.
+template<> struct enumutil::EnumMax<polysynth::DrmsId> {
+  static constexpr int value = static_cast<int>(polysynth::DrmsId::Last);
+};
+
+namespace polysynth {
 class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
   drms::Instrument instrument;
   drms::Stereo fifo{};
@@ -36,6 +43,8 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
       case Field::KnobA: p.a=value; break;
       case Field::KnobB: p.b=value; break;
       case Field::Tune: p.tune=value; break;
+      case Field::PitchEnv: p.pitch_env=params::Semitones(value); break;
+      case Field::PitchDecay: p.pitch_decay_ms=value; break;
       case Field::Attack: p.attack=value; break;
       case Field::Decay: p.decay=value; break;
       case Field::Level: p.level=value; break;
@@ -66,6 +75,8 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
       case Field::KnobA: return fmt::format("{} {:.0f} %",recipe().knob_a.axis,x*100);
       case Field::KnobB: return fmt::format("{} {:.0f} %",recipe().knob_b.axis,x*100);
       case Field::Tune: return fmt::format("{:.2f} st",drms::MapTune(recipe(),x));
+      case Field::PitchEnv: return x<=1 ? "Off" : fmt::format("+{:.1f} st",params::Semitones(x));
+      case Field::PitchDecay: return fmt::format("{:.1f} ms",x);
       case Field::Attack: return fmt::format("{:.1f} ms",drms::MapAttackMs(recipe(),x));
       case Field::Filter: return x>=.47f && x<=.53f ? "Off" :
           fmt::format("{} {:.0f} %",x<.5f?"LP":"HP",std::fabs(x-.5f)*200);
@@ -113,19 +124,27 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
       const bool voice=s==params::slots;
       Layout::EditorSection section{.name=roles[s],.shortName=voice?"Voice":fmt::format("Slot {}",s+1)};
       const int start=s*params::stripSize;
-      const int end=voice ? params::count : start+params::stripSize;
-      for(int id=start; id<end; ++id) {
+      const int end=voice ? params::pitchStart : start+params::stripSize;
+      auto add=[&](int id) {
         auto& p=meta.params[id];
         const auto& spec=params::table[id];
         p.minValue=spec.low;
         p.maxValue=spec.high;
         p.isEnum=spec.IsEnum();
+        if(spec.field==Field::PitchDecay) p.editCurve=Param::Curve::kExponential;
         p.defaultValue=spec.initial;
         if(!voice) p.displayName=fmt::format("{} {}",s+1,spec.name);
         else if(id<params::sendStart) p.displayName=spec.name;
         else p.displayName=fmt::format("{} {}",spec.name,spec.slot+1);
         p.valueFormatter=[id](const Patch& patch,float x){return Format(id,patch,x);};
         section.elements.push_back({.type=Layout::EditorElement::Type::kParam,.id=id});
+      };
+      for(int id=start; id<end; ++id) {
+        add(id);
+        if(params::table[id].field==Field::Tune) {
+          add(params::Id(Field::PitchEnv,s));
+          add(params::Id(Field::PitchDecay,s));
+        }
       }
       layout.sections.push_back(std::move(section));
     }

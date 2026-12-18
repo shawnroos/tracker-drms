@@ -13,7 +13,8 @@ int main(int argc,char**) {
   }
   int id;
   drms::StrikeInput p;
-  while(std::scanf("%d%f%f%f%f",&id,&p.knob_a,&p.knob_b,&p.tune,&p.decay)==5) {
+  while(std::scanf("%d%f%f%f%f%f%f",&id,&p.knob_a,&p.knob_b,&p.tune,&p.decay,
+                   &p.pitch_env,&p.pitch_decay_ms)==7) {
     if(id<0 || id>=drms::kNumRecipes) return 2;
     auto engine=std::make_unique<drms::Engine>();
     engine->Strike(drms::kRecipes[id],p);
