@@ -12,6 +12,14 @@ The 27 new kits cover dance floors, back rooms, hand percussion, machine shops a
 
 ![Kick](assets/icons/kick.svg) ![Snare](assets/icons/snare.svg) ![Clap](assets/icons/clap.svg) ![Hat](assets/icons/hat.svg) ![Cowbell](assets/icons/cowbell.svg)
 
+## Kit previews
+
+Open **Load Patch → Previews**, highlight a kit and hold **Preview** for its gallery groove. Release to stop new hits. For performance, load the matching kit one folder up. The ordinary kits and Init keep MIDI 60 as a kick.
+
+To save a groove with your own kit, set **Voice → Preview** to a kit name and save under a new name. The rhythm uses your current sounds, levels and effects. With this setting enabled, any MIDI 60 triggers one pass. MIDI 61 still plays the kick. Set Preview to Off before sequencing normally.
+
+Tracker CE sends a test note, not a dedicated browser event. It does not use the patch sequencer field on Tracker. DRMS builds the step data from `patches/kits.py` and `patches/themes.py`. A patch stores a groove selection, not audio or a Tracker sequence. The preview runs at its gallery tempo, independent of transport.
+
 ## Pitch drop
 
 Each slot has two controls after Tune. **Pitch Env** sets how far above the tuned note the hit starts (Off to +48 semitones). **Pitch Decay** sets how quickly it falls back (1–100 ms). A fast drop makes a click. A longer one gives the drum a bend. Both settings latch at the strike, including queued hits. Attack and Decay still control loudness or model damping, not pitch.
@@ -38,10 +46,10 @@ open build/audition/index.html
 - `make` builds `build/DRMS.psyn`. The firmware pin is `24e7d401c815c6336936ddaae8dbd4f7a5e30388`.
 - `make test` runs native sanitizer and catalogue tests. `make check` checks the linked ARM plugin, SDK routing, editor, CPU budget and patches.
 - `make audition` renders 32 kit demos from the emulated plugin, plus a dry hit, a pitch-drop comparison and four five-position control sweeps per recipe from the native source. Sweeps use 750 ms per step; play the name for the full tail. Star candidates and save the shortlist before moving or rebuilding the gallery.
-- `make release` creates and tests `dist/DRMS-0.2.0.zip`. `make verify` combines the build, tests, checks, gallery and release. `make mutants` separately tests whether deliberate changes are detected.
+- `make release` creates and tests `dist/DRMS-0.3.0.zip`. `make verify` combines the build, tests, checks, gallery and release. `make mutants` separately tests whether deliberate changes are detected.
 - `make clean` removes build products including the listening desk, not your SD card or the downloaded dependencies.
 
-The parameter IDs and recipe order are patch data. Append rather than reorder them after release. The plugin does not load samples. The master path runs Drive, per-slot DJ filter, parallel Squash and Volume, in that order.
+The parameter IDs, preview IDs and recipe order are patch data. Append rather than reorder them after release. The plugin does not load samples. The master path runs Drive, per-slot DJ filter, parallel Squash and Volume, in that order.
 
 ## Credits
 

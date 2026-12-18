@@ -19,9 +19,12 @@ for i in range(9):
     GOLDEN_PARAMS.append((113+2*i, f'{i+1} Pitch Decay', 1, 100, 12))
 
 
+GOLDEN_PARAMS.append((130, 'Preview', 1, 33, 1))
+
+
 def page(slot):
     if slot == 9:
-        return [p[1] for p in GOLDEN_PARAMS[90:112]]
+        return [p[1] for p in GOLDEN_PARAMS[90:112]] + ['Preview']
     fields = list(FIELDS)
     fields[4:4] = ['Pitch Env', 'Pitch Decay']
     return [f'{slot+1} {field}' for field in fields]

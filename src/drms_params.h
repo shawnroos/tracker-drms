@@ -1,11 +1,12 @@
 #pragma once
 #include <array>
 #include "drms_kit.h"
+#include "grooves.h"
 
 namespace drms::params {
 enum class Field {
   Sound, KnobA, KnobB, Tune, Attack, Decay, Level, Pan, Filter, Chokes,
-  Scale, Squash, Drive, Volume, SquashSend, DriveSend, PitchEnv, PitchDecay
+  Scale, Squash, Drive, Volume, SquashSend, DriveSend, PitchEnv, PitchDecay, Preview
 };
 
 struct Spec {
@@ -14,7 +15,7 @@ struct Spec {
   float initial;
   float low = 0, high = 1;
   int slot = 0;
-  bool IsEnum() const { return field == Field::Sound || field == Field::Chokes; }
+  bool IsEnum() const { return field == Field::Sound || field == Field::Chokes || field == Field::Preview; }
 };
 
 // These positions are saved in patches. Append new IDs; never reorder them.
@@ -43,7 +44,8 @@ inline constexpr Spec pitch[] = {
   {Field::PitchEnv,"Pitch Env",1,1,5}, {Field::PitchDecay,"Pitch Decay",12,1,100}
 };
 inline constexpr int pitchStart = sendStart + slots * std::size(sends);
-inline constexpr int count = pitchStart + slots * std::size(pitch);
+inline constexpr int previewId = pitchStart + slots * std::size(pitch);
+inline constexpr int count = previewId + 1;
 constexpr float Semitones(float stored) { return (stored - 1.f) * 12.f; }
 
 inline constexpr auto table = [] {
@@ -70,6 +72,8 @@ inline constexpr auto table = [] {
       result[id++] = p;
     }
   }
+  // Former Voice Sleep ID: 1 is Off, 0 falls back to Off on load.
+  result[previewId] = {Field::Preview,"Preview",1,1,1+std::size(grooves)};
   return result;
 }();
 
@@ -78,7 +82,7 @@ constexpr int Id(Field field, int slot=0) {
     if (table[i].field == field && table[i].slot == slot) return i;
   return -1;
 }
-static_assert(Id(Field::Sound) == 0 && Id(Field::PitchEnv) == 112 && count == 130);
+static_assert(Id(Field::Sound) == 0 && Id(Field::PitchEnv) == 112 && previewId == 130);
 
 struct Macro {
   int target;

@@ -29,6 +29,27 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
   using Layout=Patch::Metadata::EditorLayout;
   using Param=Patch::Metadata::Param;
 
+  static_assert(kAudioBufferSize == 128); // generated groove clock
+  static constexpr int previewKey = 60;
+  int groove = -1;
+  int step = 0, block = 0;
+
+  static int GrooveIndex(float x) {
+    return std::clamp(int(x+.5f),1,int(std::size(drms::grooves))+1)-2;
+  }
+  void StopPreview() {
+    heldNotes.clear();
+    lastNote = std::nullopt;
+  }
+  void AdvancePreview() {
+    const auto& pattern = drms::grooves[groove];
+    const auto& cell = pattern.steps[step];
+    if (block++ != cell.block) return;
+    for (auto note : cell.notes)
+      if (note) instrument.kit.Hit(note, note==64 ? 90 : 114);
+    if (++step == pattern.count) StopPreview();
+  }
+
   static int Sound(float x) {
     return std::clamp(int(x+.5f),0,drms::kNumRecipes-1);
   }
@@ -39,6 +60,10 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
     constexpr auto spec = params::table[Id];
     auto& p = instrument.kit.slots[spec.slot];
     switch (spec.field) {
+      case Field::Preview:
+        if (groove != GrooveIndex(value)) StopPreview();
+        groove = GrooveIndex(value);
+        break;
       case Field::Sound: p.sound=Sound(value); break;
       case Field::KnobA: p.a=value; break;
       case Field::KnobB: p.b=value; break;
@@ -70,6 +95,7 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
       return drms::kRecipes[Sound(patch.getParamValue(sound).value_or(params::table[sound].initial))];
     };
     switch (spec.field) {
+      case Field::Preview: return GrooveIndex(x)<0 ? "Off" : drms::grooves[GrooveIndex(x)].name;
       case Field::Scale: return fmt::format("{:.2f}x",Scale(x));
       case Field::Sound: return drms::kRecipes[Sound(x)].name;
       case Field::KnobA: return fmt::format("{} {:.0f} %",recipe().knob_a.axis,x*100);
@@ -85,16 +111,27 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
     }
   }
  public:
-  bool isActive() override { return cursor<drms::kBlockSamples || instrument.Active(); }
-  void reset() override { instrument.Reset(); cursor=drms::kBlockSamples; }
-  // Avoid the SDK stack: releasing a hat would otherwise re-fire a held kick.
-  void onMidiEvent(const Context&,const MidiEvent& e) override {
-    if(e.type==MidiEvent::Type::kNoteOn) instrument.kit.Hit(e.data.note.note,e.data.note.velocity);
+  bool isActive() override { return handlesAnyNote() || cursor<drms::kBlockSamples || instrument.Active(); }
+  void reset() override { StopPreview(); instrument.Reset(); cursor=drms::kBlockSamples; }
+  void onMidiEvent(const Context& ctx,const MidiEvent& e) override {
+    const bool down=e.type==MidiEvent::Type::kNoteOn;
+    if (!down && e.type!=MidiEvent::Type::kNoteOff) return;
+    const auto note=e.data.note;
+    // CE routes release through handlesNote(). Register ONLY the preview
+    // trigger with the SDK: its note stack must never re-fire a drum hit.
+    if (groove>=0 && note.note==previewKey) {
+      if (!down || !note.velocity) return StopPreview();
+      CustomSynthVoice::onMidiEvent(ctx,e);
+      step = block = 0;
+    } else if (down) {
+      instrument.kit.Hit(note.note,note.velocity);
+    }
   }
   void onNoteOn(const Context&,note_t,float,bool) override {}
   void onNoteOff(const Context&,note_t) override {}
   using CustomSynthVoice::renderVoiceAudio;
   void renderVoiceAudio(const Context&,AudioBufferStereoRef out) override {
+    if (handlesAnyNote()) AdvancePreview();
     for(size_t i=0;i<out[0].size();i++) {
       if(cursor==drms::kBlockSamples) { instrument.Render(fifo); cursor=0; }
       out[0][i]=fifo[0][cursor];
@@ -134,7 +171,7 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
         if(spec.field==Field::PitchDecay) p.editCurve=Param::Curve::kExponential;
         p.defaultValue=spec.initial;
         if(!voice) p.displayName=fmt::format("{} {}",s+1,spec.name);
-        else if(id<params::sendStart) p.displayName=spec.name;
+        else if(id<params::sendStart || spec.field==Field::Preview) p.displayName=spec.name;
         else p.displayName=fmt::format("{} {}",spec.name,spec.slot+1);
         p.valueFormatter=[id](const Patch& patch,float x){return Format(id,patch,x);};
         section.elements.push_back({.type=Layout::EditorElement::Type::kParam,.id=id});
@@ -146,6 +183,7 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
           add(params::Id(Field::PitchDecay,s));
         }
       }
+      if(voice) add(params::previewId);
       layout.sections.push_back(std::move(section));
     }
     meta.layoutFlat=layout;

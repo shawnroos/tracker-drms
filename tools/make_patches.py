@@ -12,7 +12,7 @@ from psyn_emu import Machine, firmware_deserialize, firmware_params
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'patches'))
-from kits import KITS, SHOWCASE, steps
+from kits import KITS, PREVIEWS, SHOWCASE, steps
 from pitch import pitch_settings
 
 BUILD = ROOT/'build'
@@ -61,10 +61,14 @@ def decode(path, params):
     return values
 
 
-def pattern(m, voice, values, name):
+def load(m, voice, values):
     m.audio('voice_reset',[voice])
     for pid,x in enumerate(values[:-1]):
         m.set_param([voice],pid,x)
+
+
+def pattern(m, voice, values, name):
+    load(m,voice,values)
     # Each cell is a sixteenth note. Quantise the absolute clock, not
     # the interval, so fractional blocks don't accumulate across the bar.
     bpm=SHOWCASE[name][2]
@@ -90,10 +94,29 @@ def pattern(m, voice, values, name):
     with wave.open(str(BUILD/(name+'.wav')),'wb') as wav:
         wav.setparams((2,2,44100,0,'NONE',''))
         wav.writeframes((audio*32767).astype('<i2').tobytes())
+    return blocks
+
+
+def verify_preview(m, voice, params, name, changes, regular, expected):
+    setting = PREVIEWS.index(name)+2
+    path = OUT/'Previews'/(name+'.patch')
+    data = encode(m.metadata, {**changes, 'Preview':setting})
+    path.write_bytes(data)
+    values = decode(path, params)
+    assert codec.encode_patch(*codec.decode_patch(data)) == data
+    assert regular[130] == 1 and values == regular[:130]+[setting]+regular[131:]
+    assert m.format_param(130, setting) == name and m.format_param(130,1) == 'Off'
+    load(m,voice,values)
+    m.note_on(voice,60,100)
+    for block, reference in enumerate(expected):
+        if m.render(voice) != reference:
+            raise ValueError(f'{name}: preview differs from manual hits at block {block}')
+    assert not (m.audio('voice_handles_any_note',[voice]) & 255)
+    assert not m.violations and not m.forbidden_calls
 
 
 def main():
-    OUT.mkdir(parents=True,exist_ok=True)
+    (OUT/'Previews').mkdir(parents=True,exist_ok=True)
     m=Machine(str(BUILD/'DRMS.psyn'))
     m.create_metadata()
     params=firmware_params(m.metadata)
@@ -110,8 +133,10 @@ def main():
         assert np.allclose(values,[changes.get(p['name'],p['default']) for p in params])
         assert codec.encode_patch(*codec.decode_patch(data))==data
         voice=m.create_voice(0)
-        pattern(m,voice,values,name)
+        reference = pattern(m,voice,values,name)
+        verify_preview(m,voice,params,name,changes,values,reference)
         m.destroy_voice(voice)
+    print(f'{len(KITS)} ARM previews match manual gallery playback sample for sample')
     bad=BUILD/'bad.patch'
     for blob in (data[:5], encode(m.metadata,{'1 Sound':1234})):
         bad.write_bytes(blob)

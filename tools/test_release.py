@@ -20,12 +20,14 @@ def validate(path):
     if len(KITS)!=EXPECTED_KITS:
         raise ValueError('incomplete bank')
     with ZipFile(path) as z:
-        expected = {SYNTH,'INSTALL.md','LICENSE'} | {PATCHES+k+'.patch' for k in KITS}
+        expected = {SYNTH,'INSTALL.md','LICENSE'}
+        expected.update(PATCHES+k+'.patch' for k in KITS)
+        expected.update(PATCHES+'Previews/'+k+'.patch' for k in KITS)
         if sorted(z.namelist()) != sorted(expected):
             raise ValueError('missing, extra or duplicate file')
         for entry in expected:
             base = Path(entry).name
-            source = (BUILD/'patches'/base if entry.startswith(PATCHES) else
+            source = (BUILD/'patches'/entry[len(PATCHES):] if entry.startswith(PATCHES) else
                       BUILD/base if entry == SYNTH else ROOT/base)
             if not z.read(entry) or z.read(entry)!=source.read_bytes():
                 raise ValueError('payload mismatch: '+entry)
@@ -68,14 +70,15 @@ def test(path):
         m.apply_defaults([voice])
         m.note_on(voice,60,127)
         left,_=m.render(voice)
-        assert max(map(abs,left))>.001 and len(m.metadata['params'])==130
+        assert max(map(abs,left))>.001 and len(m.metadata['params'])==131
         m.destroy_voice(voice)
         assert not m.violations and not m.forbidden_calls
 
         broken=base/'broken.zip'
         for bad in ({k:v for k,v in content.items() if k!='INSTALL.md'},
                     {**content,SYNTH:b'corrupt'}, {**content,'../unsafe':b'bad'},
-                    {**content,PATCHES+'808.patch':b''}):
+                    {**content,PATCHES+'808.patch':b''},
+                    {**content,PATCHES+'Previews/808.patch':content[PATCHES+'808.patch']}):
             with ZipFile(broken,'w') as z:
                 for name,data in bad.items():
                     z.writestr(name,data)
@@ -84,7 +87,7 @@ def test(path):
             except (ValueError,BadZipFile):
                 continue
             raise AssertionError('bad release was accepted')
-    print('Verified archive, two install modes, ARM playback and four invalid bundles')
+    print('Verified archive, two install modes, ARM playback and five invalid bundles')
 
 
 if __name__=='__main__':

@@ -84,6 +84,59 @@ def check_pitch(m, voice, report):
                      f"slot {slot+1}: pitch amount, time, bypass and units")
 
 
+def check_preview(m, voice, report):
+    # The host forwards key-up only if the plugin claims the note.
+    def claimed():
+        return bool(m.audio('voice_handles_note', [voice, 60]) & 255)
+
+    def start(setting):
+        m.audio('voice_reset', [voice])
+        m.apply_defaults([voice])
+        m.set_param([voice], 130, setting)
+        m.note_on(voice, 60, 100)
+
+    start(1)
+    report.check(not claimed(), 'normal patch: browser C is just a kick')
+    kick = [m.render(voice) for _ in range(90)]
+    start(1)
+    m.note_off(voice, 60)
+    report.check(kick == [m.render(voice) for _ in range(90)], 'ordinary kick ignores release')
+    # Match the gallery's first step at the actual kit velocity.
+    m.audio('voice_reset', [voice])
+    m.note_on(voice, 60, 114)
+    m.note_on(voice, 64, 90)
+    reference = [m.render(voice) for _ in range(90)]
+    start(2)
+    report.check(claimed() and m.audio('voice_handles_any_note', [voice]) & 255
+                 and m.audio('voice_get_last_note', [voice]) == 60
+                 and m.is_active(voice), 'preview routes release and All Notes Off')
+    m.note_off(voice, 36)
+    playing = [m.render(voice) for _ in range(90)]
+    report.check(claimed() and playing[:43] == reference[:43] and playing[43:] != reference[43:],
+                 'unrelated release cannot cancel the groove')
+    m.note_on(voice, 60, 100)
+    for _ in range(605):
+        m.render(voice)
+    report.check(claimed(), 'preview retrigger restarts from step one')
+    for _ in range(90):
+        m.render(voice)
+    report.check(not claimed(), 'one pass even without key-up')
+    for action in ('release', 'zero', 'disable', 'change', 'reset'):
+        start(2)
+        audio = [m.render(voice)]
+        if action == 'release':
+            m.note_off(voice, 60)
+        elif action == 'zero':
+            m.note_on(voice, 60, 0)
+        elif action == 'reset':
+            m.audio('voice_reset', [voice])
+        else:
+            m.set_param([voice], 130, 1 if action == 'disable' else 3)
+        audio.extend(m.render(voice) for _ in range(89))
+        expected = not any(flatten(audio[1:])) if action == 'reset' else audio == reference
+        report.check(not claimed() and expected, f'preview {action}: no later steps')
+
+
 def run_drms(path, report, json_out=None):
     """Loads DRMS.psyn, checks its header and metadata, and plays one voice."""
     print("\n[1] DRMS: header, metadata and audio")
@@ -102,7 +155,7 @@ def run_drms(path, report, json_out=None):
     m = Machine(path)
     m.create_metadata()
     import drms_params
-    check_metadata(m, report, {"param_count": 130, "golden": drms_params,
+    check_metadata(m, report, {"param_count": 131, "golden": drms_params,
         "tiles": [(name, label, icon, drms_params.page(i))
                   for i,(name,label,icon) in enumerate([
                       ("1 Kick", "Kick", "kick"), ("2 Snare", "Snare", "snare"),
@@ -117,11 +170,13 @@ def run_drms(path, report, json_out=None):
         macros[i]["modifiers"] == [(pid, 1.)]
         for i, pid in enumerate((90, 91, 92, 1, 11, 28))), "M1-M6 only, no Velocity target")
     params = firmware_params(m.metadata)
-    for sleep in (0,1):
-        old = [p["default"] for p in params[:112]] + [sleep]
-        accepted, migrated, _ = firmware_deserialize(params, old, True)
-        report.check(accepted and len(migrated)==131 and migrated == [p["default"] for p in params],
-                     f"0.1 patch, Voice Sleep {sleep}: new pitch controls start neutral")
+    for version, count in (('0.1',112), ('0.2',130)):
+        for sleep in (0,1):
+            old = [p["max"] for p in params[:count]] + [sleep]
+            accepted, migrated, _ = firmware_deserialize(params, old, True)
+            expected = old[:-1] + [p['default'] for p in params[count:]]
+            report.check(accepted and len(migrated)==132 and migrated==expected,
+                         f"{version} patch, Voice Sleep {sleep}: old settings retained, preview off")
     stored = [p["default"] for p in params[:-2]]
     accepted, values, _ = firmware_deserialize(params, stored, True)
     report.check(accepted and values[-2] == params[-2]["default"], "short patch inherits missing default")
@@ -178,7 +233,8 @@ def run_drms(path, report, json_out=None):
     m.note_on(voice, 72, 127)
     left, right = m.render(voice)
     report.check(all(math.isfinite(x) for x in left+right) and any(right),
-                 "all 130 controls changed before one render")
+                 "all 131 controls changed before one render")
+    check_preview(m, voice, report)
     check_pitch(m, voice, report)
     check_owners(m, voice, report)
     from drms_gate import measure, LIMIT, TARGET

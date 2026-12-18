@@ -47,7 +47,7 @@ PLAITS_DEFS := -DPLAITS_SAMPLE_RATE=44100.0f -DPLAITS_SAMPLE_RATE_IS_EXACT
 # Dependency files: -MD for the engine, because -MMD drops headers found via
 # -isystem, which is every Plaits header the engine inlines. Missing those
 # once shipped a stale binary.
-ENGINE_FLAGS := $(SDK_CXXFLAGS) -std=gnu++20 $(PLAITS_DEFS) -MD -MP -isystem $(MI) -I$(ROOT)/src
+ENGINE_FLAGS := $(SDK_CXXFLAGS) -std=gnu++20 $(PLAITS_DEFS) -MD -MP -isystem $(MI) -I$(ROOT)/src -I$(BUILD)
 MI_FLAGS     := $(SDK_CXXFLAGS) -std=gnu++20 $(PLAITS_DEFS) -MMD -MP -I$(MI) -w
 
 ENGINE_SRCS  := $(ROOT)/src/drms.cpp
@@ -84,6 +84,12 @@ $(BUILD)/arm/mi/%.o: $(MI)/%.cc $(ROOT)/Makefile
 	@test -x $(CXX_ARM) || command -v $(CXX_ARM) >/dev/null || \
 	  { echo "error: $(CXX_ARM) not found. Run ./dependencies.sh or pass TOOLCHAIN=<prefix>"; exit 1; }
 	$(CXX_ARM) $(MI_FLAGS) -c $< -o $@
+
+$(BUILD)/grooves.h: tools/make_previews.py patches/kits.py patches/themes.py
+	@mkdir -p $(BUILD)
+	$(PYTHON) $< > $@.tmp && mv $@.tmp $@
+
+$(BUILD)/arm/drms.o: $(BUILD)/grooves.h
 
 $(BUILD)/arm/%.o: $(ROOT)/src/%.cpp $(SDK_DEPS) $(ROOT)/Makefile
 	@mkdir -p $(dir $@)
@@ -175,7 +181,7 @@ $(BUILD)/emu.json: $(BUILD)/DRMS.psyn $(BUILD)/sdk/OXIDE.psyn $(VENV)/.ready \
 	  --elf $(BUILD)/DRMS.elf --map $(BUILD)/DRMS.map --tracker-ce $(TRACKER_CE) \
 	  --toolchain $(TOOLCHAIN) --reference-elf $(BUILD)/sdk/OXIDE.elf \
 	  --reference-psyn $(BUILD)/sdk/OXIDE.psyn --factory-patches $(FACTORY_PATCHES) \
-	  --expect-param-count 130
+	  --expect-param-count 131
 	$(VENV_PY) $(ROOT)/tools/psyn_emu.py $(BUILD)/DRMS.psyn --map $(BUILD)/DRMS.map \
 	  $(addprefix --baseline ,$(BASELINES)) --json $(BUILD)/emu.json.tmp
 	@mv $(BUILD)/emu.json.tmp $@

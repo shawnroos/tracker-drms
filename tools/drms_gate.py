@@ -84,6 +84,19 @@ def measure(m, voice, models, recipes=None):
         worst = max(results[start:],key=lambda row: row[2])
         print("  CPU worst of %d automation scenes: %s mean %d max %d" %
               (len(results)-start,*worst))
+        # The browser trigger registers a held key, then the first render
+        # dispatches simultaneous drum hits inside the audio callback.
+        m.audio("voice_reset", [voice])
+        m.apply_defaults([voice])
+        m.set_param([voice], 130, 2)
+        m.instructions = 0
+        m.count_instructions = True
+        m.note_on(voice, 60, 100)
+        m.render(voice)
+        m.count_instructions = False
+        results.append(('preview start', m.instructions, m.instructions))
+        print('  CPU preview start:', m.instructions)
+        m.note_off(voice, 60)
     finally:
         m.count_instructions = False
         m.uc.hook_del(hook)

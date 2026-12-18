@@ -34,5 +34,15 @@ for name,(deck,mix,group,description,bpm,rhythm) in THEMES.items():
     SHOWCASE[name]=(group,description,bpm,rhythm)
 
 
+# Stored Preview values start at 2. Append only, regardless of folder sorting.
+PREVIEWS = (
+    '808', '909', '606', 'Metal', 'Texture', 'Basement', 'Acid Rain', 'Half Step',
+    'Roller', 'Last Train', 'Pocket Tape', 'Velvet Booth', 'Sidewalk', 'Sunday Dub',
+    'Night Bus', 'Courtyard', 'Bamboo Club', 'Palm Wine', 'Tin Roof', 'Procession',
+    'Foundry', 'Switchyard', 'Junk Drawer', 'Clock Shop', 'Blacksmith', 'Pressure Hull',
+    'Save Point', 'Dial Up', 'Moon Pool', 'Snow Globe', 'Ghost Choir', 'Solar Flare',
+)
+
+
 def steps(name):
     return [tuple(map(int,cell)) for cell in SHOWCASE[name][3].split()]

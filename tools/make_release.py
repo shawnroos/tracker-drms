@@ -13,7 +13,9 @@ def main():
     dist.mkdir(exist_ok=True)
     files={SYNTH:BUILD/'DRMS.psyn','INSTALL.md':ROOT/'INSTALL.md','LICENSE':ROOT/'LICENSE'}
     for kit in KITS:
-        files[PATCHES+kit+'.patch']=BUILD/'patches'/(kit+'.patch')
+        for folder in ('', 'Previews/'):
+            relative = folder+kit+'.patch'
+            files[PATCHES+relative]=BUILD/'patches'/relative
     with TemporaryDirectory(dir=dist) as tmp:
         candidate=Path(tmp)/NAME
         with ZipFile(candidate,'w') as z:
