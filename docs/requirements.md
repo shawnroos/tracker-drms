@@ -137,6 +137,12 @@ Default macros: to be chosen. Candidates are Decay Scale, Squash, Drive, and Kno
   - Six-op FM and other models adjusted for percussion
 - Example pairs: 808 Kick → Punch / Boom. Closed Hat → Metal / Air. Gong → Clang / Shimmer. Kalimba → Tine / Buzz.
 
+### Icons
+
+- **One icon per sound type** (the catalogue families: kick, snare, clap, rim, closed hat, open hat, cymbal, ride, tom, conga, bell, cowbell, pluck, click, zap, shaker, texture, vocal, stab). Each sound's recipe row names its type, so every sound has an icon.
+- Delivered as an asset set in the repo: SVG masters, drawn in the Tracker's style (one colour, readable at tile size), plus 1-bit bitmap exports.
+- **Where they can appear.** The audition gallery, the README and the install guide use them now. On the device they cannot appear without a firmware change: the Patch Editor picks each tile's icon from 18 bitmaps built into the firmware, by words in the section name, and the plugin format has no icon field (`SynthPatchEditor.cpp` ~1430–1540, `displayStructs.h`, `psyn_plugin.h`). The firmware's own drum icons (Kick, Tom, Snare, Hihat, Cymbal, Percussion) are available to slot tiles by section name, at the cost of the tile's label becoming that word. Whether to use them is a separate choice from this icon set.
+
 ### Compatibility and naming
 
 - Parameter IDs and catalogue indexes are append-only.
