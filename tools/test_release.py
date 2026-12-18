@@ -70,7 +70,7 @@ def test(path):
         left,_=m.render(voice)
         assert max(map(abs,left))>.001 and len(m.metadata['params'])==112
         m.destroy_voice(voice)
-        assert not m.violations
+        assert not m.violations and not m.forbidden_calls
 
         broken=base/'broken.zip'
         for bad in ({k:v for k,v in content.items() if k!='INSTALL.md'},

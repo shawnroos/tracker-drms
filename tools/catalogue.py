@@ -85,8 +85,6 @@ def distinct(name, sweeps, attacks=None):
         residual = b-a*np.dot(a,b)/np.dot(a,a)
         if np.linalg.norm(residual)<.045:
             raise ValueError(f'{name}: knobs A and B track the same feature')
-
-
     return listen
 
 
@@ -115,15 +113,22 @@ def test():
                 errors.append(f'{name}: {e}')
     # A plateau only at a quarter step must fail even if endpoints differ.
     curve = np.arange(25).reshape(5,5)
-    plateau = np.zeros((5,5))
-    plateau[:,0] = (0,0,2,3,4)
-    for control in (curve*0,curve,plateau,plateau[::-1]):
+    other = np.zeros_like(curve)
+    other[:,0] = np.arange(5)
+    controls = [(curve*0, 'dead span'), (curve, 'same feature')]
+    for i in range(4):
+        plateau = other.copy()
+        plateau[i+1] = plateau[i]
+        controls.append((plateau, f'{25*i}-{25*(i+1)}%'))
+    for control, expected in controls:
         try:
             distinct('control', (curve,control), ([curve],[control]))
         except ValueError as e:
+            if expected not in str(e):
+                raise
             print('Caught',e)
         else:
-            raise AssertionError('broken knob passed')
+            raise AssertionError('broken knob passed: '+expected)
     print(f'{len(defaults)}/{len(data)} catalogue rows pass')
     if errors:
         raise SystemExit('\n'.join(errors))

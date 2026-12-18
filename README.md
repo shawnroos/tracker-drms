@@ -4,6 +4,8 @@ A nine-slot drum kit for Tracker+ and Tracker Mini running Tracker Community Edi
 
 **Not tested on a real Tracker. No sound has been approved by ear.** The desktop checks verify routing, audio behaviour, file formats and estimated CPU cost. They cannot establish how the kit feels to play.
 
+The eight analog kicks reinforce the low end from 6 to 100 ms. The original click and long decay stay intact. Laser Kick uses FM, and toms bypass the kick contour.
+
 The 27 new kits cover dance floors, back rooms, hand percussion, machine shops and imaginary places. Try **Roller** at 170 BPM, **Junk Drawer** for tiny mechanical hits, or **Ghost Choir** for four synthetic voices. The gallery lets you search by sound, inspect each kit's lineup and save a shortlist. The device uses the six built-in drum icons; the gallery artwork is not installed on the Tracker.
 
 [Install and play](INSTALL.md) · [Checks and hardware checklist](REPORT.md) · [Icon sheet](assets/icons/index.html)

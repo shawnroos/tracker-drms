@@ -36,7 +36,27 @@ def check_owners(m, voice, report):
         m.note_on(voice, 60, 127)
         return flatten([m.render(voice) for _ in range(24)])
 
+    def stolen(sound, prime):
+        m.audio("voice_reset", [voice])
+        m.apply_defaults([voice])
+        m.set_param([voice], 40, sound)
+        if prime:
+            # Muted, equally old owners tie: slot 1 is stolen first.
+            for slot, note in enumerate((60,62,64,65)):
+                for field, value in ((0,sound),(3,-1),(6,0),(9,0)):
+                    m.set_param([voice], 10*slot+field, value)
+                m.note_on(voice, note, 127)
+            for _ in range(18):
+                m.render(voice)
+        m.note_on(voice, 67, 127)
+        left = [x for _ in range(13) for x in m.render(voice)[0]]
+        start = 96 if prime else 0  # eight 12-sample fade blocks
+        return left[start:start+12*128]
+
     for sound in (9,10,90,93):
+        clean = stolen(sound, False)
+        report.check(any(clean) and clean == stolen(sound, True),
+                     f"recipe {sound}: independent of stolen owner")
         for action in ("reset","choke"):
             clean = attack(sound, action, False)
             report.check(any(clean) and clean == attack(sound, action, True),

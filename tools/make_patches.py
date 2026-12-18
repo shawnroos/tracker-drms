@@ -80,8 +80,9 @@ def pattern(m, voice, values, name):
             blocks.append(m.render(voice))
     audio=np.hstack(blocks).T
     peak=np.max(abs(audio))
-    if not .01<peak<1 or m.violations:
-        raise ValueError((name,peak,m.violations[:2]))
+    failures = m.violations + m.forbidden_calls
+    if not .01<peak<1 or failures:
+        raise ValueError((name,peak,failures[:2]))
     print(f'{name}: {len(values)} params, ARM pattern peak {peak:.3f}')
     # Avoid a click at the end of the audition clip.
     audio[-441:]*=np.linspace(1,0,441)[:,None]
