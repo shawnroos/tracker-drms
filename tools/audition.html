@@ -20,12 +20,17 @@ h2{font-size:17px;margin:32px 0 8px}img{width:38px;height:38px;margin-right:5px}
 footer button:hover{color:black}output{flex:1}progress{width:32%;accent-color:#ff652e}[hidden]{display:none!important}
 @media(max-width:920px){article{flex-wrap:wrap}article div{order:4;width:100%}.hit{padding:6px 0}nav.tools button{font-size:14px}article span{font-size:11px}}
 @media(max-width:520px){body{padding-top:15px}nav.tools input{flex-basis:100%}nav{gap:5px}nav strong{width:100%}article div{gap:3px}article div button{font-size:13px;padding:4px 2px}article div button[data-wav]:before{display:none}article span{max-width:70px}.hit{font-size:15px}}
+.bank{margin:0 0 12px}.bank button{font-size:17px;padding:10px 20px}
+.kit details{width:55%;font-size:15px}.kit summary{cursor:pointer;padding:10px 0}
+.kit p{color:#54554d;font-size:14px;padding:0 0 10px 16px}
+@media(max-width:760px){.kit details{width:100%;order:4}.kit summary{padding:0}.kit p{padding-top:8px}}
 </style>
 <header><div><h1>DRMS</h1><strong>Listening desk / 100 sounds</strong></div>
-<p>Play a name for one dry hit. Each control plays five hits from minimum to maximum. Tune starts low and passes through home pitch. Times show 97% energy duration; kHz shows spectral centroid.</p></header>
-<nav aria-label="Kit demos"><strong>Kit loops</strong><!--kits--></nav>
+<p>Play a name to listen. Star your picks in either view, then save the combined shortlist.</p></header>
+<nav class="bank" aria-label="Library"><button id="kits" aria-pressed="true">32 kits</button><button id="sounds" aria-pressed="false">100 sounds</button></nav>
+<p id="directions">Play a kit name to hear its groove. Expand the description to see the nine slots. The tempo and groove are for preview only.</p>
 <nav class="tools" aria-label="Browse sounds"><input type="search" aria-label="Find sounds" placeholder="Find a sound or family"><button id="stars" aria-pressed="false">★ Shortlist</button><button id="save">Save list</button><output id="count"></output></nav>
-<main><!--list--></main>
+<main><div id="kitbank"><!--kits--></div><div id="soundbank" hidden><!--list--></div></main>
 <footer><output id="status" aria-live="polite">Ready</output><progress value="0" max="1" aria-label="Playback"></progress><button id="stop">Stop · Esc</button></footer>
 <script>
 const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
@@ -35,12 +40,12 @@ try{chosen=new Set(JSON.parse(localStorage.getItem('drms-shortlist')||'[]'))}cat
 function stop(){audio.pause();active?.classList.remove('playing');active=null;meter.value=0;statusLine.textContent='Ready'}
 function filter(){
   let n=0;
-  for(const section of all('section')){
+  for(const section of all('main>div:not([hidden]) section')){
     let visible=false;
     for(const row of section.querySelectorAll('article')){
       const selected=chosen.has(row.dataset.name);
       row.querySelector('.pick').setAttribute('aria-pressed',selected);
-      row.hidden=(only&&!selected)||!(section.querySelector('h2').textContent+' '+row.dataset.name).toLowerCase().includes(search.value.trim().toLowerCase());
+      row.hidden=(only&&!selected)||!(section.querySelector('h2').textContent+' '+row.dataset.name+' '+(row.querySelector('details')?.textContent||'')).toLowerCase().includes(search.value.trim().toLowerCase());
       if(!row.hidden){visible=true;n++}
     }
     section.hidden=!visible;
@@ -62,10 +67,25 @@ document.addEventListener('click',event=>{
     filter();
   }
 });
-audio.ontimeupdate=()=>meter.value=audio.currentTime/audio.duration||0;
+audio.ontimeupdate=()=>meter.value=active ? audio.currentTime/audio.duration||0 : 0;
 audio.onended=stop;$('#stop').onclick=stop;
 document.onkeydown=e=>{if(e.key==='Escape')stop()};
+const kitGuide=$('#directions').textContent;
+function bank(kits){
+  stop();
+  $('#kits').setAttribute('aria-pressed',kits);
+  $('#sounds').setAttribute('aria-pressed',!kits);
+  $('#kitbank').hidden=!kits;
+  $('#soundbank').hidden=kits;
+  $('#directions').textContent=kits?kitGuide:'Each control plays five hits from minimum to maximum. Tune passes through home pitch. Times show 97% energy duration; kHz shows spectral centroid.';
+  search.value='';
+  search.placeholder=kits?'Find a kit, theme or instrument':'Find a sound or family';
+  search.setAttribute('aria-label',search.placeholder);
+  filter();
+}
+$('#kits').onclick=()=>bank(true);
+$('#sounds').onclick=()=>bank(false);
 search.oninput=filter;stars.onclick=()=>{only=!only;stars.setAttribute('aria-pressed',only);filter()};
 $('#save').onclick=()=>{const a=document.createElement('a');a.download='DRMS-shortlist.txt';a.href=URL.createObjectURL(new Blob([[...chosen].join('\n')],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
-filter();
+bank(true);
 </script></html>

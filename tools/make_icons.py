@@ -23,7 +23,13 @@ def main():
             assert image.size==(size,size) and image.getextrema()==(0,255),kind
             assert image.tobytes() not in seen,kind
             seen.add(image.tobytes())
-            image.save(png/f'{kind}-{size}.png')
+            target = png/f'{kind}-{size}.png'
+            # Retain byte-identical tracked exports across zlib versions.
+            if target.exists():
+                with Image.open(target) as prior:
+                    if prior.mode=='1' and prior.size==image.size and prior.tobytes()==image.tobytes():
+                        continue
+            image.save(target)
     for kind in TYPES:
         html.append(f'<figure><img alt="" src="png/{kind}-32.png"><img alt="" src="png/{kind}-64.png"><figcaption>{kind}</figcaption></figure>')
     (ROOT/'index.html').write_text('\n'.join(html))

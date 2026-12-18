@@ -7,16 +7,18 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile, BadZipFile
 
 from psyn_emu import Machine
-from make_patches import ROOT, BUILD
+from make_patches import ROOT, BUILD, KITS
 
 VERSION = (ROOT/'VERSION').read_text().strip()
 NAME = f'DRMS-{VERSION}.zip'
 SYNTH = 'System/Synths/DRMS.psyn'
 PATCHES = 'System/Synths/Patches/DRMS/'
-KITS = ('808','909','606','Metal','Texture')
+EXPECTED_KITS = 32
 
 
 def validate(path):
+    if len(KITS)!=EXPECTED_KITS:
+        raise ValueError('incomplete bank')
     with ZipFile(path) as z:
         expected = {SYNTH,'INSTALL.md','LICENSE'} | {PATCHES+k+'.patch' for k in KITS}
         if sorted(z.namelist()) != sorted(expected):

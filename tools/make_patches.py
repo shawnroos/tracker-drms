@@ -12,7 +12,7 @@ from psyn_emu import Machine, firmware_deserialize, firmware_params
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'patches'))
-from kits import KITS
+from kits import KITS, SHOWCASE, steps
 
 BUILD = ROOT/'build'
 OUT = BUILD/'patches'
@@ -64,13 +64,19 @@ def pattern(m, voice, values, name):
     m.audio('voice_reset',[voice])
     for pid,x in enumerate(values[:-1]):
         m.set_param([voice],pid,x)
-    hits = [(60,64),(48,),(64,),(69,),(62,67,64),(65,),(60,64),(72,),
-            (60,71,64),(53,),(64,69),(60,65),(62,67,64),(72,),(55,64),(59,65)]
+    # Each cell is a sixteenth note. Quantise the absolute clock, not
+    # the interval, so fractional blocks don't accumulate across the bar.
+    bpm=SHOWCASE[name][2]
+    keys=(60,62,64,65,67,69,71,72)
+    melody=iter((48,53,55,59,55,53,48,50,52,55,57,59,57,55,52,50))
     blocks=[]
-    for step,notes in enumerate(hits):
-        for n in notes:
-            m.note_on(voice,n,90 if n==64 else 114)
-        for _ in range(43):
+    for step,slots in enumerate(steps(name)):
+        for slot in slots:
+            note=next(melody) if slot==9 else keys[slot-1]
+            velocity=90 if slot==3 else 114
+            m.note_on(voice,note,velocity)
+        end=round((step+1)*44100*15/(128*bpm))
+        while len(blocks)<end:
             blocks.append(m.render(voice))
     audio=np.hstack(blocks).T
     peak=np.max(abs(audio))
@@ -88,7 +94,6 @@ def main():
     OUT.mkdir(parents=True,exist_ok=True)
     m=Machine(str(BUILD/'DRMS.psyn'))
     m.create_metadata()
-    voice=m.create_voice(0)
     params=firmware_params(m.metadata)
     names={row[0]:i for i,row in enumerate(rows())}
     for name,(sounds,overrides) in KITS.items():
@@ -101,8 +106,9 @@ def main():
         values=decode(dest,params)
         assert np.allclose(values,[changes.get(p['name'],p['default']) for p in params])
         assert codec.encode_patch(*codec.decode_patch(data))==data
+        voice=m.create_voice(0)
         pattern(m,voice,values,name)
-    m.destroy_voice(voice)
+        m.destroy_voice(voice)
     bad=BUILD/'bad.patch'
     for blob in (data[:5], encode(m.metadata,{'1 Sound':1234})):
         bad.write_bytes(blob)

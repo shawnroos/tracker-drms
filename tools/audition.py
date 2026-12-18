@@ -1,4 +1,4 @@
-"""Offline listening desk. One dry hit, four five-stop sweeps and five kit demos."""
+"""Offline listening desk. One dry hit, four five-stop sweeps and the factory kit demos."""
 import shutil
 import wave
 from html import escape
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from catalogue import Renderer, TYPES, features, rows
-from make_patches import BUILD, KITS, ROOT
+from make_patches import BUILD, KITS, ROOT, SHOWCASE
 
 OUT=BUILD/'audition'
 
@@ -28,7 +28,8 @@ def save(path, hits):
 
 def verify(folder):
     page=(folder/'index.html').read_text()
-    assert page.count('<article ')==100
+    assert page.count('<article ')==100+len(KITS)
+    assert len(KITS)==32
     expected=[f'{i}-{tag}.wav' for i in range(100) for tag in ('hit','a','b','decay','tune')]
     for file in expected+[name+'.wav' for name in KITS]:
         assert f'data-wav="{file}"' in page, file
@@ -41,12 +42,25 @@ def verify(folder):
 
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
-    demos=[]
-    for name in KITS:
-        shutil.copyfile(BUILD/(name+'.wav'),OUT/(name+'.wav'))
-        demos.append(f'<button data-wav="{name}.wav">{name}</button>')
-    sections=[]
     data=rows()
+    demos=[]
+    previous=None
+    for name,(deck,_) in KITS.items():
+        family,description,bpm,_=SHOWCASE[name]
+        if family!=previous:
+            if previous:
+                demos.append('</section>')
+            demos.append(f'<section><h2>{escape(family)}</h2>')
+            previous=family
+        shutil.copyfile(BUILD/(name+'.wav'),OUT/(name+'.wav'))
+        slots=' · '.join(f'{i} {sound}' for i,sound in enumerate(deck or [r[0] for r in data[:9]],1))
+        demos.append(f'<article class="kit" data-name="Kit: {name}">'
+                     f'<button class="hit" data-wav="{name}.wav">{name}</button>'
+                     f'<span>{bpm} BPM</span><details><summary>{escape(description)}</summary>'
+                     f'<p>{escape(slots)}</p></details>'
+                     f'<button class="pick" aria-pressed="false" aria-label="Shortlist {name} kit">☆</button></article>')
+    demos.append('</section>')
+    sections=[]
     assert len(data)==100
     with Renderer() as r:
         for kind_id,kind in enumerate(TYPES):
@@ -71,7 +85,7 @@ def main():
     template=Path(__file__).with_name('audition.html').read_text()
     (OUT/'index.html').write_text(template.replace('<!--kits-->',''.join(demos)).replace('<!--list-->',''.join(sections)))
     verify(OUT)
-    print('505 audio clips verified:',OUT/'index.html')
+    print(500+len(KITS),'audio clips verified:',OUT/'index.html')
 
 
 if __name__=='__main__':

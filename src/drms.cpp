@@ -94,8 +94,13 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
     meta.params.resize(112);
     Layout layout;
     for(int s=0;s<10;s++) {
-      std::string name=s==9?"Voice":fmt::format("Slot {}",s+1);
-      Layout::EditorSection section{.name=name,.shortName=name};
+      // Tracker CE derives the bitmap from case-sensitive words in the full
+      // section name. These are slot roles, not the currently selected recipe.
+      constexpr const char* roles[]={
+        "1 Kick","2 Snare","3 Closed Hihat","4 Open Hihat","5 Percussion Clap",
+        "6 Percussion Bell","7 Cymbal","8 Percussion Rim","9 Tom","Voice"
+      };
+      Layout::EditorSection section{.name=roles[s],.shortName=s==9?"Voice":fmt::format("Slot {}",s+1)};
       for(int id=s*10;id<(s==9?112:s*10+10);++id) {
         auto& p=meta.params[id];
         p.minValue=0;

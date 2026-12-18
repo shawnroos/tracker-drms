@@ -1211,9 +1211,15 @@ def run_drms(path, report, json_out=None):
     m.create_metadata()
     import drms_params
     check_metadata(m, report, {"param_count": 112, "golden": drms_params,
-        "tiles": [(name, name, "gear", [r[1] for r in drms_params.GOLDEN_PARAMS[start:end]])
-                  for name, start, end in [(f"Slot {s+1}", 10*s, 10*s+10) for s in range(9)]
-                  + [("Voice", 90, 112)]]})
+        "tiles": [(name, label, icon, [r[1] for r in drms_params.GOLDEN_PARAMS[i*10:(i+1)*10 if i<9 else 112]])
+                  for i,(name,label,icon) in enumerate([
+                      ("1 Kick", "Kick", "kick"), ("2 Snare", "Snare", "snare"),
+                      ("3 Closed Hihat", "Hihat", "hihat"), ("4 Open Hihat", "Hihat", "hihat"),
+                      ("5 Percussion Clap", "Perc", "percussion"),
+                      ("6 Percussion Bell", "Perc", "percussion"),
+                      ("7 Cymbal", "Cymbal", "cymbal"),
+                      ("8 Percussion Rim", "Perc", "percussion"),
+                      ("9 Tom", "Tom", "tom"), ("Voice", "Voice", "gear")])]})
     macros = m.metadata["macros"]
     report.check(set(macros) == set(range(6)) and all(
         macros[i]["modifiers"] == [(pid, 1.)]

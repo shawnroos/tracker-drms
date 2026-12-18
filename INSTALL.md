@@ -13,9 +13,19 @@ CARD=/Volumes/TRACKER
 unzip -n DRMS-0.1.0.zip 'System/*' -d "$CARD"
 ```
 
-- **Hidden .system only:** Extract the zip on your computer, not on the card. Copy `System/Synths/DRMS.psyn` to `.system/Synths/` and the five files in `System/Synths/Patches/DRMS/` to `.system/Synths/Patches/DRMS/`. Create only the DRMS patch folder if needed. **Do not create System**: it would hide the files CE already uses.
+- **Hidden .system only:** Extract the zip on your computer, not on the card. Copy `System/Synths/DRMS.psyn` to `.system/Synths/` and the 32 files in `System/Synths/Patches/DRMS/` to `.system/Synths/Patches/DRMS/`. Create only the DRMS patch folder if needed. **Do not create System**: it would hide the files CE already uses.
 
-Eject the card, insert it and start the Tracker. Select DRMS as a synth engine. Init Patch is the 808. The five patches are 808, 909, 606, Metal and Texture. If another plugin already uses type 701, remove that conflict before installing.
+Eject the card, insert it and start the Tracker. Select DRMS as a synth engine. Init Patch is the 808. There are 32 factory patches. Try 808, 909, 606, Metal and Texture first, or start with a theme:
+
+| Collection | Kits |
+|---|---|
+| Dance floor | Basement, Acid Rain, Half Step, Roller, Last Train |
+| Back room | Pocket Tape, Velvet Booth, Sidewalk, Sunday Dub, Night Bus |
+| Hands and wood | Courtyard, Bamboo Club, Palm Wine, Tin Roof, Procession |
+| Machine shop | Foundry, Switchyard, Junk Drawer, Clock Shop, Blacksmith, Pressure Hull |
+| Imaginary places | Save Point, Dial Up, Moon Pool, Snow Globe, Ghost Choir, Solar Flare |
+
+The gallery rhythms are previews, not saved patterns. If another plugin already uses type 701, remove that conflict before installing.
 
 ## Play
 
@@ -35,16 +45,16 @@ Use MIDI numbers: the Tracker may label middle C as C5 instead of C4. Slot 9 tra
 
 The kit uses one firmware voice and plays four hits at once. A fifth hit replaces the quietest, protecting recent attacks when possible. Repeating a slot or the same pitched note retriggers it. Set Chokes on the slot that should stop another. The two hats stop each other. When both arrive together, the last wins.
 
-Open a Slot tile and select Sound. The Knob A and B values show their current functions. After changing Sound, turn a knob or reopen the tile if the value text is stale. Tune is in semitones, Attack in milliseconds and Decay in percent. Decay 50% is the recipe's normal length. Filter is low-pass left, off at centre, high-pass right. Velocity sets hit gain directly.
+The first nine tiles use the firmware's built-in icons. In order: **Kick, Snare, Hihat, Hihat, Perc, Perc, Cymbal, Perc, Tom**. The first Hihat is slot 3 (closed); the second is 4 (open). Perc covers slots 5, 6 and 8. These are fixed positions, not labels that follow sound changes. Open a tile and check the number before Sound to identify the slot. The Knob A and B values show their current functions. After changing Sound, turn a knob or reopen the tile if the value text is stale. Tune is in semitones, Attack in milliseconds and Decay in percent. Decay 50% is the recipe's normal length. Filter is low-pass left, off at centre, high-pass right. Velocity sets hit gain directly.
 
 Voice holds Decay Scale, Squash, Drive, Volume, the nine sends for each effect and the firmware's Voice Sleep switch. The compressor hears dry slots too. To duck the hats without compressing the kick, turn up Squash and set Squash 1 to zero. M1–M6 control Decay Scale, Squash, Drive, Slot 1 A, Slot 2 A and Slot 3 Filter. There is no Velocity tile. Custom icons appear in the listening desk, not on the device.
 
 ## Update or remove
 
-Back up your patches. An update replaces the five factory names, so rename personal versions first. On a **System** card only, with CARD set as above:
+Back up your patches. An update replaces the 32 factory names, so rename personal versions first. On a **System** card only, with CARD set as above:
 
 ```sh
 unzip -o DRMS-0.1.0.zip 'System/*' -d "$CARD"
 ```
 
-On a hidden card repeat the manual copy, replacing only the matching files. To uninstall, back up projects and patches that rely on DRMS, then remove only DRMS.psyn and the five supplied .patch files from the active synth directory. Leave your own patches and other engines alone.
+On a hidden card repeat the manual copy, replacing only the matching files. To uninstall, back up projects and patches that rely on DRMS, then remove only DRMS.psyn and the 32 supplied .patch files from the active synth directory. Leave your own patches and other engines alone.

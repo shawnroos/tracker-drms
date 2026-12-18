@@ -1,4 +1,6 @@
 """Slot order follows the eight white keys, then pitched slot 9."""
+from themes import THEMES
+
 KITS = {
     '808': ([], {}),
     '909': (['Nine Punch', 'Nine Snare', 'Nine Tick', 'Nine Open', 'Bleachers',
@@ -15,3 +17,22 @@ KITS = {
                 {'Decay Scale':.54, 'Squash':.45, '5 Pan':.45, '6 Pan':-.45,
                  '4 Filter':.65, 'Volume':.42}),
 }
+
+ORIGINAL = '13 9 3 6 253 4 13 8 173 9 36 14 253 8 93 94'
+SHOWCASE = {
+    '808': ('Originals','Round kick, mutual hat chokes and the pitched floor tom.',120,ORIGINAL),
+    '909': ('Originals','A punchy kick under bright hats and a steel ride.',120,ORIGINAL),
+    '606': ('Originals','Dry drums with a light conga and short clave.',120,ORIGINAL),
+    'Metal': ('Originals','Driven scraps of metal around a low warehouse kick.',120,ORIGINAL),
+    'Texture': ('Originals','Vocal hits and glitch accents above a laser kick.',120,ORIGINAL),
+}
+
+for name,(deck,mix,group,description,bpm,rhythm) in THEMES.items():
+    if name in KITS:
+        raise ValueError(name)
+    KITS[name]=(deck,mix)
+    SHOWCASE[name]=(group,description,bpm,rhythm)
+
+
+def steps(name):
+    return [tuple(map(int,cell)) for cell in SHOWCASE[name][3].split()]

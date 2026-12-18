@@ -194,6 +194,7 @@ $(BUILD)/host/patch_decode: $(ROOT)/host/patch_decode.c
 	  $(NANOPB)/pb_decode.c $(NANOPB)/pb_common.c
 
 patches: $(BUILD)/emu.json $(BUILD)/host/patch_decode $(BUILD)/host/render_sound
+	$(VENV_PY) $(ROOT)/tools/test_kits.py
 	$(VENV_PY) $(ROOT)/tools/make_patches.py
 
 .PHONY: audition

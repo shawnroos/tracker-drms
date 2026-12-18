@@ -1,8 +1,10 @@
 # DRMS
 
-A nine-slot drum kit for Tracker+ and Tracker Mini running Tracker Community Edition. Four hits can ring at once within one firmware voice. The 808 is the initial kit. There are 100 candidate sounds and five factory kits.
+A nine-slot drum kit for Tracker+ and Tracker Mini running Tracker Community Edition. Four hits can ring at once within one firmware voice. The 808 is the initial kit. There are 100 candidate sounds and 32 factory kits.
 
 **Not tested on a real Tracker. No sound has been approved by ear.** The desktop checks verify routing, audio behaviour, file formats and estimated CPU cost. They cannot establish how the kit feels to play.
+
+The 27 new kits cover dance floors, back rooms, hand percussion, machine shops and imaginary places. Try **Roller** at 170 BPM, **Junk Drawer** for tiny mechanical hits, or **Ghost Choir** for four synthetic voices. The gallery lets you search by sound, inspect each kit's lineup and save a shortlist. The device uses the six built-in drum icons; the gallery artwork is not installed on the Tracker.
 
 [Install and play](INSTALL.md) · [Checks and hardware checklist](REPORT.md) · [Icon sheet](assets/icons/index.html)
 
@@ -21,7 +23,7 @@ open build/audition/index.html
 
 - `make` builds `build/DRMS.psyn`. The firmware pin is `24e7d401c815c6336936ddaae8dbd4f7a5e30388`.
 - `make test` runs native sanitizer and catalogue tests. `make check` checks the linked ARM plugin, SDK routing, editor, CPU budget and patches.
-- `make audition` renders five kit demos from the emulated plugin, plus a dry hit and four five-position control sweeps per recipe from the native source. Sweeps use 750 ms per step; play the name for the full tail. Star candidates and save the shortlist before moving or rebuilding the gallery.
+- `make audition` renders 32 kit demos from the emulated plugin, plus a dry hit and four five-position control sweeps per recipe from the native source. Sweeps use 750 ms per step; play the name for the full tail. Star candidates and save the shortlist before moving or rebuilding the gallery.
 - `make release` creates and tests `dist/DRMS-0.1.0.zip`. `make verify` combines the build, tests, checks, gallery and release. `make mutants` separately tests whether deliberate changes are detected.
 - `make clean` removes build products including the listening desk, not your SD card or the downloaded dependencies.
 
