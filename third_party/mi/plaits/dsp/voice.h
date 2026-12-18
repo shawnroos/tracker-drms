@@ -68,7 +68,7 @@ namespace plaits {
 
 const int kMaxEngines = 24;
 const int kMaxTriggerDelay = 8;
-const int kTriggerDelay = 5;
+const int kTriggerDelay = 1;  // DRMS: the last write is at offset 1.
 
 class ChannelPostProcessor {
  public:

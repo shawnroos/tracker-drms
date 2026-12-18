@@ -19,12 +19,19 @@ def measure(m, voice, models):
 
     def scene(ids):
         m.audio("voice_reset", [voice])
+        for i in range(9):
+            m.set_param([voice], 10*i+8, .85)
+            m.set_param([voice], 10*i+1, .5)
         for i, sound in enumerate(ids):
             m.set_param([voice], 10*i, sound)
         counts = []
         m.count_instructions = True
         for block in range(8):
             m.instructions = 0
+            if block == 2 and len(ids) == 4:
+                for i in range(9):
+                    m.set_param([voice], 10*i+8, .84 if i % 2 else .14)
+                    m.set_param([voice], 10*i+1, .73)
             if block in (0, 4):
                 for note in (60, 62, 64, 65)[:len(ids)]:
                     m.note_on(voice, note, 127)

@@ -1,5 +1,9 @@
 # Local changes to upstream Plaits and stmlib
 
+DRMS reads the current block's trigger in `plaits/dsp/voice.h` and
+`voice.cc`. Gate and pitch arrive together, so delaying the trigger for an
+external CV signal would start the oscillator before its pitch envelope.
+
 DRMS also changes `plaits/dsp/speech/lpc_speech_synth.h`: a non-interpolated
 consonant used to read the following frame even with zero blend. The last
 phoneme has no following frame. ASan caught this in the vocal corner sweep;

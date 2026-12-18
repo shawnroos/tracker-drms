@@ -398,6 +398,37 @@ void TestOneEngineAnyKind() {
   }
 }
 
+void TestLiveSpacingAndSingleDecay() {
+  auto a = NewEngine();
+  auto b = NewEngine();
+  StrikeInput p = Hit();
+  p.knob_a = 0;
+  p.knob_b = .5f;
+  a->Strike(*Find("Clap"), p);
+  b->Strike(*Find("Clap"), p);
+  RenderSeconds(*a, .004);
+  RenderSeconds(*b, .004);
+  a->SetKnobs(1, .5f);
+  CHECK(RenderSeconds(*a,.04) != RenderSeconds(*b,.04), "live clap spacing");
+
+  // With fixed FM settings, changing only the amp time must not change
+  // the oscillator or gate. Remove the expected exponential to compare.
+  a = NewEngine();
+  b = NewEngine();
+  p.decay = 0;
+  a->Strike(*Find("FM Zap"),p);
+  p.decay = 1;
+  b->Strike(*Find("FM Zap"),p);
+  auto fast=RenderSeconds(*a,.03);
+  auto slow=RenderSeconds(*b,.03);
+  double error=0;
+  for (size_t i=0;i<fast.size();++i) {
+    double expected=slow[i]*std::pow(.001, double(i)/44100*(1/.04-1/.6));
+    error=std::max(error,std::abs(fast[i]-expected));
+  }
+  CHECK(error < .0001, "single FM amplitude decay, max error %.6g",error);
+}
+
 void TestRecipeTable() {
   std::printf("[recipe table]\n");
   CHECK(drms::kNumRecipes == 100, "100 recipes expected, found %d", drms::kNumRecipes);
@@ -440,6 +471,7 @@ int main(int argc, char** argv) {
     return 0;
   }
   TestRecipeTable();
+  TestLiveSpacingAndSingleDecay();
   TestEveryRecipeSoundsThenSilences();
   TestStrikesAreIdentical();
   TestDecayShortensRinging();

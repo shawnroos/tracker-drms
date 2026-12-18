@@ -46,9 +46,7 @@ class ClapGenerator {
               float burst_ms, float tail_level) {
     noise_.Seed(0x2545F491u);
     filter_.Init();
-    Update(freq_hz, q);
-    spacing_ = static_cast<int>(spacing_ms * 0.001f * plaits::kSampleRate);
-    if (spacing_ < 1) spacing_ = 1;
+    Update(freq_hz, q, spacing_ms);
     bursts_ = bursts < 1 ? 1 : (bursts > 4 ? 4 : bursts);
     burst_decay_ = DecayPerSample(burst_ms);
     tail_decay_ = DecayPerSample(tail_ms);
@@ -59,15 +57,17 @@ class ClapGenerator {
     next_burst_ = 0;
   }
 
-  // Changes the band-pass while the clap plays.
-  void Update(float freq_hz, float q) {
+  void Update(float freq_hz, float q, float spacing_ms) {
+    spacing_ = static_cast<int>(spacing_ms * 0.001f * plaits::kSampleRate);
+    if (spacing_ < 1) spacing_ = 1;
     filter_.set_f_q<stmlib::FREQUENCY_ACCURATE>(ClampHz(freq_hz) / plaits::kSampleRate, q);
     resonance_gain_ = 1.0f / q;
   }
 
   void Render(float* out, size_t size) {
     for (size_t i = 0; i < size; ++i) {
-      if (next_burst_ < bursts_ && count_ == next_burst_ * spacing_) {
+      if (next_burst_ < bursts_ && (next_burst_ == 0 || count_ >= spacing_)) {
+        count_ = 0;
         burst_env_ = 1.0f;
         ++next_burst_;
         if (next_burst_ == bursts_) tail_env_ = tail_level_;

@@ -83,8 +83,6 @@ class AmpEnvelope {
     if (decays_ && level_ < kClosedLevel) level_ = 0.0f;
     return g;
   }
-  // The decay part alone: what the gate follows for sounds that need a host envelope.
-  float level() const { return level_; }
   bool finished() const { return decays_ && level_ == 0.0f; }
 
  private:
@@ -189,19 +187,16 @@ class VoiceSource {
     std::memset(frames_, 0, sizeof(frames_));
   }
 
-  // `fresh` is true when the engine was silent: the gate starts from closed.
-  void Strike(int model, float note, bool fresh) {
+  void Strike(int model, float note) {
     patch_.engine = model;
     patch_.note = note;
-    if (fresh) voice_.ResetLPG();
+    voice_.ResetLPG();
     pending_ = true;
     age_blocks_ = 0;
     silent_blocks_ = 0;
   }
 
-  // `level` is what the gate follows: the host envelope for sounds that need
-  // one, the accent for sounds that carry their own decay.
-  void Render(const float* v, float level, float* out, size_t size) {
+  void Render(const float* v, float* out, size_t size) {
     // A strike needs one block with the trigger low before the rising edge.
     bool high = false;
     if (pending_ && !last_high_) {
@@ -221,7 +216,7 @@ class VoiceSource {
     mods_.trigger = high ? 1.0f : 0.0f;
     mods_.trigger_patched = true;  // false would put drum models into sustain
     mods_.level_patched = true;
-    mods_.level = GateLevel(level);
+    mods_.level = 1.0f;  // Only the output envelope controls amplitude decay.
 
     voice_.Render(patch_, mods_, frames_, size);
     float peak = 0.0f;
@@ -234,18 +229,10 @@ class VoiceSource {
   }
 
   // For sounds that carry their own decay: the output has stayed silent for
-  // a quarter of a second (and no speech word is playing). Not before the
-  // strike has landed: Plaits delays the trigger by 5 blocks.
+  // a quarter of a second (and no speech word is playing).
   bool OwnDecayFinished() const {
     if (pending_ || age_blocks_ <= kSettleBlocks) return false;
     return silent_blocks_ >= kSilentBlocks && !voice_.speech_word_playing();
-  }
-
-  // Plaits compresses its level input as 1.3x / (0.3 + x). Invert that so the
-  // gate opens linearly in the envelope.
-  static float GateLevel(float e) {
-    e = std::clamp(e, 0.0f, 1.0f);
-    return 0.3f * e / (1.3f - e);
   }
 
  private:
@@ -274,7 +261,6 @@ class Engine {
 
   // Start the recipe's sound. Replaces whatever this Engine was playing.
   void Strike(const Recipe& recipe, const StrikeInput& in) {
-    const bool fresh = !active_;
     recipe_ = &recipe;
     gain_ = in.gain * (recipe.kind == SourceKind::kGenerator ? .45f :
                        recipe.kind == SourceKind::kVoice ? .75f : 1.f);
@@ -301,7 +287,7 @@ class Engine {
         drum_.Strike(static_cast<DrumModel>(recipe.model), note, accent_);
         break;
       case SourceKind::kVoice:
-        voice_.Strike(recipe.model, note, fresh);
+        voice_.Strike(recipe.model, note);
         break;
       case SourceKind::kGenerator:
         StrikeGenerator(recipe, note);
@@ -341,8 +327,7 @@ class Engine {
       case SourceKind::kVoice: {
         const uint32_t outer = stmlib::Random::state();
         stmlib::Random::Seed(rng_);
-        const float level = decay_slot_ >= 0 ? accent_ : envelope_.level();
-        voice_.Render(values_, level, out, n);
+        voice_.Render(values_, out, n);
         rng_ = stmlib::Random::state();
         stmlib::Random::Seed(outer);
         break;
@@ -384,15 +369,10 @@ class Engine {
   static constexpr int kSilentBlocks = static_cast<int>(0.02f * 44100.0f / plaits::kBlockSize);
   static constexpr int kStartBlocks = 4;
 
-  // Sounds with their own decay end on silence. A host-enveloped voice sound
-  // ends when its envelope has closed and the gate's output has gone quiet:
-  // the gate's own gain falls too slowly to be the test.
+  // Host-enveloped oscillators can run indefinitely behind a closed envelope.
   bool Finished() const {
     if (recipe_->kind == SourceKind::kVoice && decay_slot_ >= 0) return voice_.OwnDecayFinished();
-    if (envelope_.finished()) {
-      return recipe_->kind != SourceKind::kVoice || silent_blocks_ >= kSilentBlocks;
-    }
-    if (recipe_->kind == SourceKind::kVoice) return false;
+    if (recipe_->kind == SourceKind::kVoice) return envelope_.finished();
     return age_blocks_ > kStartBlocks && silent_blocks_ >= kSilentBlocks;
   }
 
@@ -400,7 +380,7 @@ class Engine {
   void UpdateGenerator() {
     const float* v = values_;
     if (recipe_->model == static_cast<uint8_t>(GenModel::kClap)) {
-      clap_.Update(v[val::kClapFreq] * pitch_ratio_, v[val::kClapQ]);
+      clap_.Update(v[val::kClapFreq] * pitch_ratio_, v[val::kClapQ], v[val::kClapSpacing]);
     } else {
       cowbell_.Update(v[val::kCowbellFreqA] * pitch_ratio_, v[val::kCowbellFreqB] * pitch_ratio_,
                       v[val::kCowbellFilter] * pitch_ratio_, v[val::kCowbellQ]);

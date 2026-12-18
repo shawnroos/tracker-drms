@@ -90,6 +90,30 @@ int main() {
 
   reset();
   k.Hit(60,127);
+  run(100);
+  for(int n=51;n<=53;n++) k.Hit(n,2);
+  k.Hit(62,90);
+  CHECK(!k.Count(0) && k.Count(8)==3,"recent hits protected");
+  k.slots[2].chokes=2;
+  k.Hit(64,127);
+  run(12);
+  CHECK(!k.Count(1) && !audible(1) && audible(2),"queued hit cancelled by choke");
+  reset();
+  k.Hit(60,127);
+  run(20);
+  k.Hit(60,127);
+  k.slots[0].sound=1;
+  k.slots[0].attack=1;
+  k.scale=.25f;
+  run(9);
+  auto queued=out;
+  reset();
+  k.Hit(60,127);
+  run(1);
+  CHECK(out==queued && audible(0),"queued hit retains strike parameters");
+
+  reset();
+  k.Hit(60,127);
   run(15);
   k.slots[0].sound=1;
   k.scale=0.25f;

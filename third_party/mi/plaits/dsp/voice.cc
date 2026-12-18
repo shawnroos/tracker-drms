@@ -95,8 +95,7 @@ void Voice::Render(
     size_t size) {
   // Trigger, LPG, internal envelope.
       
-  // Delay trigger by 1ms to deal with sequencers or MIDI interfaces whose
-  // CV out lags behind the GATE out.
+  // DRMS supplies pitch and gate together. Read this block's trigger.
   trigger_delay_.Write(modulations.trigger);
   float trigger_value = trigger_delay_.Read(kTriggerDelay);
   

@@ -33,6 +33,15 @@ int main() {
     float ratio=tone(.5f,200,edge+.001f)/tone(.5f,200,edge-.001f);
     CHECK(std::fabs(20*std::log10(ratio))<1,"drive continuity");
   }
+  s.drive=1;
+  Channel tape,overdrive,fuzz;
+  tape.Update(s,.2f,true);
+  overdrive.Update(s,.5f,true);
+  fuzz.Update(s,1,true);
+  CHECK(tape.Process(.9f)>.5f && tape.Process(.9f)<.89f,"tape rounds peaks");
+  CHECK(std::fabs(overdrive.Process(.9f)-.35f)<.00001f,"overdrive plateau");
+  CHECK(std::fabs(fuzz.Process(.08f)-.25f)<.001f,"fuzz squares quiet signal");
+  CHECK(c.Process(-.36f)==-.36f,"negative bypass");
   float previous=1;
   for(float amount:{.2f,.5f,.8f,1.f}) {
     Compressor comp;
@@ -65,6 +74,9 @@ int main() {
   Mixer zero;
   zero.Render(in,slots,0,1,1,a);
   CHECK(a==b,"all dry sends");
+  Mixer half;
+  half.Render(in,slots,0,0,.5f,h);
+  CHECK(h[0][0]==.425f && h[1][0]==.01f,"master volume");
   auto instrument=std::make_unique<Instrument>();
   for(float squash:{0.f,1.f}) {
     instrument->squash=squash;
