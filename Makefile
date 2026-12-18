@@ -132,8 +132,24 @@ $(BUILD)/sdk/CHIP.psyn: $(BUILD)/sdk/OXIDE.psyn
 # ---------------------------------------------------------------------------
 # Native tests (later units add the engine tests here)
 # ---------------------------------------------------------------------------
-test:
+HOST_FLAGS := -std=c++20 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
+              $(PLAITS_DEFS) -DTEST -Wall -Wextra -I$(ROOT)/src -isystem $(MI) -I$(ROOT)/host
+
+HOST_MI_OBJS := $(patsubst $(MI)/%.cc,$(BUILD)/host/mi/%.o,$(MI_SRCS))
+
+$(BUILD)/host/mi/%.o: $(MI)/%.cc $(ROOT)/Makefile
+	@mkdir -p $(dir $@)
+	$(HOST_CXX) $(HOST_FLAGS) -w -c $< -o $@
+
+CORE_HDRS := $(wildcard $(ROOT)/src/drms_*.h) $(ROOT)/host/test_util.h
+
+$(BUILD)/host/test_sources: $(ROOT)/host/test_sources.cpp $(CORE_HDRS) $(HOST_MI_OBJS) $(ROOT)/Makefile
+	@mkdir -p $(dir $@)
+	$(HOST_CXX) $(HOST_FLAGS) $< $(HOST_MI_OBJS) -o $@
+
+test: $(BUILD)/host/test_sources
 	sh $(ROOT)/tools/test_dependencies.sh
+	$(BUILD)/host/test_sources
 
 # ---------------------------------------------------------------------------
 # Verification against the firmware's loader

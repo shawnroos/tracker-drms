@@ -17,10 +17,21 @@
 
 #include "plaits/dsp/dsp.h"
 
+#include "drms_source.h"
+
 #ifndef PLAITS_SAMPLE_RATE_IS_EXACT
 #error "build with -DPLAITS_SAMPLE_RATE=44100.0f -DPLAITS_SAMPLE_RATE_IS_EXACT"
 #endif
 static_assert(PLAITS_SAMPLE_RATE == 44100.0f, "Tracker renders at exactly 44.1 kHz");
+
+// Keeps the sound sources compiled under the ARM flags (warnings included)
+// until the kit calls them. The linker drops it while nothing does.
+void drmsCompileCheck(drms::Engine& engine, float* block)
+{
+    engine.Strike(drms::kRecipes[0], drms::StrikeInput{});
+    engine.SetKnobs(0.5f, 0.5f);
+    engine.RenderBlock(block);
+}
 
 namespace polysynth
 {
