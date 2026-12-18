@@ -182,7 +182,27 @@ $(BUILD)/emu.json: $(BUILD)/DRMS.psyn $(BUILD)/sdk/OXIDE.psyn $(VENV)/.ready \
 	  $(addprefix --baseline ,$(BASELINES)) --json $(BUILD)/emu.json.tmp
 	@mv $(BUILD)/emu.json.tmp $@
 
-check: $(BUILD)/emu.json
+.PHONY: icons patches
+icons: $(VENV)/.ready $(BUILD)/host/render_sound
+	$(VENV_PY) $(ROOT)/tools/make_icons.py
+
+NANOPB := $(TRACKER_CE)/util/3rdparty/nanopb
+$(BUILD)/host/patch_decode: $(ROOT)/host/patch_decode.c
+	@mkdir -p $(BUILD)/host
+	$(CC) -std=c11 -fsanitize=address,undefined -DPB_ENABLE_MALLOC=1 \
+	  -I$(NANOPB) -I$(TRACKER_CE)/synth -o $@ $< \
+	  $(TRACKER_CE)/synth/source/patch/Patch.pb.c \
+	  $(TRACKER_CE)/synth/source/sequencer/Sequence.pb.c \
+	  $(NANOPB)/pb_decode.c $(NANOPB)/pb_common.c
+
+patches: $(BUILD)/emu.json $(BUILD)/host/patch_decode $(BUILD)/host/render_sound
+	$(VENV_PY) $(ROOT)/tools/make_patches.py
+
+.PHONY: audition
+audition: icons patches
+	$(VENV_PY) $(ROOT)/tools/audition.py
+
+check: patches
 	CE=$(TRACKER_CE) sh $(ROOT)/spike/voice_routing/run.sh
 
 clean:
