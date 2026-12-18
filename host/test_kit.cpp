@@ -1,0 +1,112 @@
+#include "test_util.h"
+#include "drms_kit.h"
+
+using namespace drms;
+
+int main() {
+  constexpr int keys[] = {0,0,1,1,2,3,3,4,4,5,5,6,7};
+  for (int n=0;n<128;n++)
+    CHECK(SlotFor(n)==(n>=60 && n<=72 ? keys[n-60] : 8), "note %d",n);
+
+  auto kit = std::make_unique<Kit>();
+  auto& k=*kit;
+  SlotBlock out{};
+  auto run=[&](int blocks) {
+    while(blocks--) k.RenderSlots(out);
+  };
+  auto audible=[&](int slot) {
+    for(float s:out[slot]) if(std::abs(s)>1e-6f) return true;
+    return false;
+  };
+  auto reset=[&] {
+    k.Reset();
+    for(auto& p:k.slots) p=Slot{};
+    k.scale=1;
+  };
+  reset();
+  k.slots[8].sound=2;
+  for(int n=54;n<58;n++) k.Hit(n,n==55?10:127);
+  run(84);
+  CHECK(k.Count(8)==4,"four pitched notes");
+  k.Hit(60,127);
+  run(9);
+  CHECK(!k.HasNote(55) && k.Count(8)==3 && audible(0),"quietest tom stolen");
+  reset();
+  for(int n=50;n<=54;n++) k.Hit(n,127);
+  CHECK(!k.HasNote(50) && k.Count(8)==4,"oldest tie");
+  k.Hit(54,100);
+  CHECK(k.Count(8)==4 && k.HasNote(51),"same pitch retriggers");
+  k.Hit(60,127);
+  k.Hit(62,127);
+  run(12);
+  CHECK(audible(0)&&audible(1),"same-step hits retained");
+  reset();
+  k.Hit(60,15);
+  for(int i=52;i<55;i++) k.Hit(i,127);
+  run(80);
+  k.Hit(62,127);
+  CHECK(!k.Count(0),"quiet fixed slot stolen");
+  k.Hit(63,90);
+  k.Hit(61,127);
+  run(10);
+  CHECK(audible(0)&&audible(1)&&k.Count(1)==1,"pending retrigger and stolen slot reuse");
+
+  reset();
+  k.slots[2].chokes=4;
+  k.slots[3].chokes=3;
+  for(int first:{64,65}) {
+    k.Hit(first,127);
+    k.Hit(129-first,127);
+    run(12);
+    CHECK(!audible(SlotFor(first)) && audible(SlotFor(129-first)),"mutual order %d",first);
+  }
+  k.Hit(65,127);
+  run(24);
+  CHECK(audible(3),"open ringing");
+  k.Hit(64,127);
+  run(11);
+  CHECK(!audible(3)&&audible(2),"choke within 3 ms");
+  reset();
+  k.slots[0].chokes=2;
+  k.slots[1].chokes=3;
+  k.Hit(62,127);
+  k.Hit(64,127);
+  k.Hit(60,127);
+  run(10);
+  CHECK(!audible(1)&&audible(2),"non-transitive");
+  k.slots[0].chokes=1;
+  k.Hit(61,127);
+  run(10);
+  CHECK(audible(0)&&k.Count(0)==1,"self choke");
+  reset();
+  for(int i=50;i<54;i++) k.Hit(i,127);
+  k.slots[0].chokes=9;
+  k.Hit(60,0);
+  k.Hit(200,127);
+  CHECK(k.Count(8)==4 && !k.Count(0),"invalid hit ignored");
+  k.Hit(60,127);
+  run(12);
+  CHECK(!audible(8)&&audible(0),"choke all toms");
+
+  reset();
+  k.Hit(60,127);
+  run(15);
+  k.slots[0].sound=1;
+  k.scale=0.25f;
+  run(1);
+  SlotBlock tail=out;
+  reset();
+  k.Hit(60,127);
+  run(16);
+  CHECK(out==tail && audible(0),"sound and scale latched");
+  k.slots[0].sound=1;
+  k.Hit(60,127);
+  run(16);
+  CHECK(out!=tail,"new sound on next hit");
+  CHECK(std::abs(HitGain(40)-0.09920f)<0.0001f && HitGain(127)==1,"velocity curve");
+  CHECK(HitGain(1)>0.031 && HitGain(1)<0.032,"velocity floor");
+  run(30000);
+  CHECK(!k.Active()&&!audible(0),"idle");
+  std::printf("Kit: %d failures\n",g_failures);
+  return g_failures!=0;
+}

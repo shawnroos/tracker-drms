@@ -143,13 +143,14 @@ $(BUILD)/host/mi/%.o: $(MI)/%.cc $(ROOT)/Makefile
 
 CORE_HDRS := $(wildcard $(ROOT)/src/drms_*.h) $(ROOT)/host/test_util.h
 
-$(BUILD)/host/test_sources: $(ROOT)/host/test_sources.cpp $(CORE_HDRS) $(HOST_MI_OBJS) $(ROOT)/Makefile
+$(BUILD)/host/test_%: $(ROOT)/host/test_%.cpp $(CORE_HDRS) $(HOST_MI_OBJS) $(ROOT)/Makefile
 	@mkdir -p $(dir $@)
 	$(HOST_CXX) $(HOST_FLAGS) $< $(HOST_MI_OBJS) -o $@
 
-test: $(BUILD)/host/test_sources
+test: $(BUILD)/host/test_sources $(BUILD)/host/test_kit
 	sh $(ROOT)/tools/test_dependencies.sh
 	$(BUILD)/host/test_sources
+	$(BUILD)/host/test_kit
 
 # ---------------------------------------------------------------------------
 # Verification against the firmware's loader
