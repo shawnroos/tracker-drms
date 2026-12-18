@@ -344,8 +344,9 @@ class Engine {
     if (smoothing_) {
       smoothing_ = false;
       for (int i=0; i<kNumValues; ++i) {
-        float delta = targets_[i] - values_[i];
-        if (std::fabs(delta) < 1e-5f * std::max(1.f, std::fabs(targets_[i]))) {
+        if (values_[i] == targets_[i]) continue;
+        const float delta = targets_[i] - values_[i];
+        if (__builtin_fabsf(delta) < 1e-5f * std::max(1.f, __builtin_fabsf(targets_[i]))) {
           values_[i] = targets_[i];
         } else {
           values_[i] += .053f * delta;

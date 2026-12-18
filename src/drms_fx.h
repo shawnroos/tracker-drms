@@ -12,6 +12,7 @@ struct Channel {
   float left=0,right=0,send=0;
   float lastPan=2,panL=0,panR=0;
   float drive=0,amount=0,filter=.5f;
+  float tapeMix=0,gritMix=0,fuzzMix=0;
   float low=0,band=0,g=0,h=1,wet=0;
   void Update(const Slot& slot,float master,bool first) {
     const float rate=first?1.f:.053f;
@@ -28,7 +29,12 @@ struct Channel {
     move(right,slot.level*panR);
     move(send,slot.squash);
     move(amount,slot.drive);
-    move(drive,master);
+    if (drive != master) {
+      move(drive,master);
+      tapeMix=std::min(1.f,drive*4);
+      gritMix=std::clamp((drive-.29f)/.08f,0.f,1.f);
+      fuzzMix=std::clamp((drive-.62f)/.38f,0.f,1.f);
+    }
     if(filter==slot.filter) return;
     move(filter,slot.filter);
     const float depth=std::clamp((std::fabs(filter-.5f)-.03f)/.47f,0.f,1.f);
@@ -58,9 +64,9 @@ struct Channel {
       // A cubic knee keeps low-level tails from becoming a square wave.
       const float u=12.5f*x;
       const float fuzz=Limit(u*(.08f+.92f*u*u))*.25f;
-      const float warm=Blend(x,tape,std::min(1.f,drive*4));
-      const float crunch=Blend(warm,grit,std::clamp((drive-.29f)/.08f,0.f,1.f));
-      const float shaped=Blend(crunch,fuzz,std::clamp((drive-.62f)/.38f,0.f,1.f));
+      const float warm=Blend(x,tape,tapeMix);
+      const float crunch=Blend(warm,grit,gritMix);
+      const float shaped=Blend(crunch,fuzz,fuzzMix);
       x=Blend(x,shaped,amount);
     }
     return wet ? Filter(x) : x;
