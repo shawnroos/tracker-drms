@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DRMS · What’s missing from the kit?</title>
+<style>
+*{box-sizing:border-box}body{background:#f7f4eb;color:#21201e;max-width:920px;margin:auto;padding:clamp(18px,5vw,56px);font:17px/1.52 system-ui,sans-serif}header{border-top:8px solid #222;padding-top:16px}small,summary,footer,.tag,nav a,.axes b,dt{font:600 14px/1.5 ui-monospace,monospace}small,.tag,nav a,.axes b,dt{color:#9e3919}h1,h2,h3{line-height:1.1;letter-spacing:-.03em}h1{font-size:clamp(36px,6vw,60px);margin:.35em 0}header p{font-size:21px;max-width:62ch}h2{margin:42px 0 14px}h3{font-size:25px;margin:6px 0 14px}p{margin:10px 0}summary{cursor:pointer}summary,footer,.risk{color:#595449}dl{display:grid;grid-template-columns:6em 1fr}dd{margin:0}nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 24px}nav a{padding:5px 0;text-underline-offset:4px}article{border-top:1px solid #a19d90;padding:20px 0;scroll-margin-top:15px}article:target{border-top:4px solid #c84c20}article p{max-width:72ch}article header{border:0;padding:0}.knobs{display:inline-block;background:#252420;color:#fff5df;font:600 15px/1.5 ui-monospace,monospace;padding:5px 10px}.axes p{margin:4px 0}table{border-collapse:collapse}td,th{vertical-align:top;text-align:left;border-top:1px solid #a19d90;padding:12px 12px 12px 0}footer{margin-top:42px}a{color:#963116}svg{width:100%;height:auto}figure{margin:20px 0}figcaption{font-size:15px}code{overflow-wrap:anywhere}a:focus-visible,summary:focus-visible{outline:3px solid #00766c}
+</style></head>
+<body><header><small>DRMS / 0.4.0 &nbsp; 2026-12-19</small><h1>What’s missing from the kit?</h1>
+<p>One original sound for each of the 19 categories. Start with a shaker that scatters, a snare you can muffle and a ride you can strike in different places.</p></header>
+<details><summary>Document metadata</summary><dl><dt>topic</dt><dd>drms-original-sources</dd><dt>mode</dt><dd>repo-grounded</dd></dl></details>
+<main><h2 id="context">Codebase Context</h2>
+<p>The 100 presets use nine source and model combinations. A preset can change tuning, envelope and knob response considerably. The interesting gaps are gestures that the current models don’t offer directly.</p>
+<figure><svg viewBox="0 0 340 102" role="img" aria-label="34 FM, 19 analog bass drum, 15 square hat, 9 ring-modulated hat, 23 other presets"><text x="0" y="14" font-size="12" fill="#24221e">FM</text><rect x="145" y="4" width="156.39999999999998" height="10" fill="#b8411b"/><text x="336" text-anchor="end" y="14" font-size="12" fill="#24221e">34</text><text x="0" y="34" font-size="12" fill="#24221e">Analog bass drum</text><rect x="145" y="24" width="87.39999999999999" height="10" fill="#b8411b"/><text x="336" text-anchor="end" y="34" font-size="12" fill="#24221e">19</text><text x="0" y="54" font-size="12" fill="#24221e">Square hat</text><rect x="145" y="44" width="69" height="10" fill="#b8411b"/><text x="336" text-anchor="end" y="54" font-size="12" fill="#24221e">15</text><text x="0" y="74" font-size="12" fill="#24221e">Ring-modulated hat</text><rect x="145" y="64" width="41.4" height="10" fill="#b8411b"/><text x="336" text-anchor="end" y="74" font-size="12" fill="#24221e">9</text><text x="0" y="94" font-size="12" fill="#24221e">Five other sources</text><rect x="145" y="84" width="105.8" height="10" fill="#716957"/><text x="336" text-anchor="end" y="94" font-size="12" fill="#24221e">23</text></svg><figcaption>Presets by underlying model. The analog bass drum count includes the toms and hand drums.</figcaption></figure>
+<p>Sources: <code>src/drms_sounds.h</code>, <code>src/drms_expression.h</code> and the compiled <code>build/host/render_sound</code> listing. These are sound design proposals, not rendered sounds. Each should work as one hit and leave three others free. The new controls should work with Touch and Morph, not replace them.</p>
+<h2 id="axes">Topic Axes</h2><div class="axes"><p><b>Contact</b> · What touches the instrument?</p><p><b>Motion</b> · What happens between one beat and the next?</p><p><b>Resonance</b> · Which parts keep ringing?</p><p><b>Harmony</b> · What can one pitched trigger play?</p></div>
+<h2 id="ranked">Ranked Ideas</h2><p>Ranked by musical range gained. Counts refer to existing presets. Confidence and complexity are estimates, not listening scores.</p>
+<nav aria-label="Jump to a sound"><a href="#i1">1. Seed Pod</a>
+<a href="#i2">2. Tea Towel</a>
+<a href="#i3">3. Bell &amp; Bow</a>
+<a href="#i4">4. Heel Toe</a>
+<a href="#i5">5. Felt Kick</a>
+<a href="#i6">6. Dub Chord</a>
+<a href="#i7">7. Finger Snap</a>
+<a href="#i8">8. Jingle Hat</a>
+<a href="#i9">9. Palm Bass</a>
+<a href="#i10">10. Stick Tip</a>
+<a href="#i11">11. Concert Tom</a>
+<a href="#i12">12. Tss Kah</a>
+<a href="#i13">13. Hoop Knock</a>
+<a href="#i14">14. Bowed Glass</a>
+<a href="#i15">15. Rivet Crash</a>
+<a href="#i16">16. Cencerro</a>
+<a href="#i17">17. Zip Tie</a>
+<a href="#i18">18. Spring Drop</a>
+<a href="#i19">19. Latch</a></nav>
+<article id="i1">
+<div class="tag">Shaker · 4 now / Motion</div>
+<h3>I1. Seed Pod</h3>
+<div class="knobs">A · Grain &nbsp; B · Throw</div>
+<p>Hear a few beads hit the shell, then a loose trailing scatter. A hard accent packs the beads into a short rush.</p>
+<p><b>Reasoned:</b> All four shakers use the closed hat. Individual impacts give a sixteenth-note pattern its own internal rhythm.</p>
+<p class="risk"><b>Watch for:</b> Keep the first bead on the grid, even at maximum Throw.</p>
+<small>Confidence 97% · Medium complexity</small>
+</article>
+<article id="i2">
+<div class="tag">Snare · 7 now / Contact</div>
+<h3>I2. Tea Towel</h3>
+<div class="knobs">A · Cloth &nbsp; B · Wires</div>
+<p>A low, papery thwack followed by a tiny wire buzz. Cloth kills the ring first, then softens the stick. Wires can still spit after the head goes quiet.</p>
+<p><b>Reasoned:</b> All seven snares use the same model. A short shell with a separately audible wire tail would make soft backbeats more convincing.</p>
+<p class="risk"><b>Watch for:</b> Too much cloth can bury ghost notes.</p>
+<small>Confidence 96% · Medium complexity</small>
+</article>
+<article id="i3">
+<div class="tag">Ride · 4 now / Resonance</div>
+<h3>I3. Bell &amp; Bow</h3>
+<div class="knobs">A · Position &nbsp; B · Wash</div>
+<p>Travel from a clear dome ping across the bow to an edge wash. Keep the stick audible over a long, dark tail.</p>
+<p><b>Reasoned:</b> The rides share a source with the crashes. A clear, pitched attack can mark eighth notes without more treble in the wash.</p>
+<p class="risk"><b>Watch for:</b> Repeated hits need to preserve some wash without using a second lane.</p>
+<small>Confidence 95% · High complexity</small>
+</article>
+<article id="i4">
+<div class="tag">Conga · 5 now / Contact</div>
+<h3>I4. Heel Toe</h3>
+<div class="knobs">A · Palm &nbsp; B · Edge</div>
+<p>Move from a damp heel tap to a hollow open tone. A hard strike near the edge brings out a sharp slap without transposing the whole drum.</p>
+<p><b>Reasoned:</b> All five hand drums start from Floor Tom. Touch could change the part of the hand you hear instead of just brightening a tom.</p>
+<p class="risk"><b>Watch for:</b> A bright slap must still sound attached to the skin.</p>
+<small>Confidence 94% · High complexity</small>
+</article>
+<article id="i5">
+<div class="tag">Kick · 9 now / Contact</div>
+<h3>I5. Felt Kick</h3>
+<div class="knobs">A · Beater &nbsp; B · Pillow</div>
+<p>A soft pedal knock over a round low note. The first half of Pillow shortens the shell ring; the second leaves mostly beater and thump.</p>
+<p><b>Reasoned:</b> Eight kicks use the analog bass drum and one uses FM. A dead, close kick would leave space for a bass line without losing its first 50 ms.</p>
+<p class="risk"><b>Watch for:</b> Check that the thump still reads on small speakers.</p>
+<small>Confidence 93% · Medium complexity</small>
+</article>
+<article id="i6">
+<div class="tag">Stab · 6 now / Harmony</div>
+<h3>I6. Dub Chord</h3>
+<div class="knobs">A · Voicing &nbsp; B · Shade</div>
+<p>One note plays a clipped minor chord. Open the voicing, then bring in a ninth at the top. Shade shuts the high notes before the root.</p>
+<p><b>Reasoned:</b> All six stabs use the FM voice. A real chord on one trigger would leave the other three hit lanes free.</p>
+<p class="risk"><b>Watch for:</b> Discrete voicings need predictable positions; avoid a sour glide between chords.</p>
+<small>Confidence 92% · Medium complexity</small>
+</article>
+<article id="i7">
+<div class="tag">Clap · 6 now / Contact</div>
+<h3>I7. Finger Snap</h3>
+<div class="knobs">A · Cup &nbsp; B · Nail</div>
+<p>One sharp fingertip release, then a hollow palm pop. Cup tunes the small cavity while Nail takes the edge from soft to brittle.</p>
+<p><b>Reasoned:</b> The existing claps use clusters of bursts. A single snap gives sparse grooves a much smaller backbeat.</p>
+<p class="risk"><b>Watch for:</b> It should sound like a hand, not another rim click.</p>
+<small>Confidence 91% · Low complexity</small>
+</article>
+<article id="i8">
+<div class="tag">Open hat · 5 now / Motion</div>
+<h3>I8. Jingle Hat</h3>
+<div class="knobs">A · Pairs &nbsp; B · Swing</div>
+<p>A short hat stroke sets loose tambourine discs bouncing. Swing changes the spacing of the rebounds, not the placement of the note.</p>
+<p><b>Reasoned:</b> All five open hats use the square-wave hat. A tambourine tail adds a missing way to mark offbeats.</p>
+<p class="risk"><b>Watch for:</b> Too many late bounces obscure the next step. Let the closed hat choke them.</p>
+<small>Confidence 90% · Medium complexity</small>
+</article>
+<article id="i9">
+<div class="tag">Pluck · 5 now / Harmony</div>
+<h3>I9. Palm Bass</h3>
+<div class="knobs">A · Pick &nbsp; B · Mute</div>
+<p>A picked string that starts with a little fret buzz and settles into a solid note. Mute moves from ringing bass to a dead funk pluck.</p>
+<p><b>Reasoned:</b> All five plucks use FM. A damped string would give pitched slot 9 a bass part with a stable root.</p>
+<p class="risk"><b>Watch for:</b> Short delay lengths at high pitches can compromise tuning.</p>
+<small>Confidence 89% · Medium complexity</small>
+</article>
+<article id="i10">
+<div class="tag">Closed hat · 6 now / Contact</div>
+<h3>I10. Stick Tip</h3>
+<div class="knobs">A · Tip &nbsp; B · Gap</div>
+<p>Dry wood on tightly closed metal. The first half of Gap reveals a tiny second contact; the last quarter lets a narrow hiss escape.</p>
+<p><b>Reasoned:</b> All six closed hats share the same source. The wood tick could keep quiet subdivisions audible under a bright snare.</p>
+<p class="risk"><b>Watch for:</b> Keep the hiss short so it does not duplicate the open hat.</p>
+<small>Confidence 88% · Medium complexity</small>
+</article>
+<article id="i11">
+<div class="tag">Tom · 6 now / Resonance</div>
+<h3>I11. Concert Tom</h3>
+<div class="knobs">A · Spot &nbsp; B · Shell</div>
+<p>A clear note with two uneven rings above it. Strike near the edge for a hollow, almost melodic knock.</p>
+<p><b>Reasoned:</b> All six toms share the analog kick model. Unequal ringing modes would separate a fill from a pitched kick roll.</p>
+<p class="risk"><b>Watch for:</b> The fundamental must stay legible across slot 9.</p>
+<small>Confidence 87% · Medium complexity</small>
+</article>
+<article id="i12">
+<div class="tag">Vocal · 4 now / Motion</div>
+<h3>I12. Tss Kah</h3>
+<div class="knobs">A · Tongue &nbsp; B · Air</div>
+<p>Move from a short tongue stop through a dry k to a breathy tsh. Air lengthens only the unvoiced sound.</p>
+<p><b>Reasoned:</b> The four vocals start from a vowel model. Consonants can play a beat without imposing a sung note.</p>
+<p class="risk"><b>Watch for:</b> A plain noise burst will sound like a hat. The mouth shape has to change during the hit.</p>
+<small>Confidence 86% · Medium complexity</small>
+</article>
+<article id="i13">
+<div class="tag">Rim · 5 now / Contact</div>
+<h3>I13. Hoop Knock</h3>
+<div class="knobs">A · Wood &nbsp; B · Bounce</div>
+<p>A woody cross-stick with a quiet metal hoop underneath. Bounce moves from one knock to a tight double contact.</p>
+<p><b>Reasoned:</b> Cross Stick already exists, but uses FM. Separating stick and hoop gives it two distinct surfaces.</p>
+<p class="risk"><b>Watch for:</b> Space the bounce narrowly enough to avoid an accidental flam.</p>
+<small>Confidence 84% · Low complexity</small>
+</article>
+<article id="i14">
+<div class="tag">Bell · 5 now / Resonance</div>
+<h3>I14. Bowed Glass</h3>
+<div class="knobs">A · Rub &nbsp; B · Beating</div>
+<p>A soft scrape draws out two nearly matched glass tones. Turn up Rub to move from a tap to a swelling ring.</p>
+<p><b>Reasoned:</b> The five bells all use FM. A swelling, beating pair gives pitched notes motion after the initial strike.</p>
+<p class="risk"><b>Watch for:</b> Slow attacks can lose the beat; keep the initial touch audible.</p>
+<small>Confidence 83% · Medium complexity</small>
+</article>
+<article id="i15">
+<div class="tag">Cymbal · 5 now / Motion</div>
+<h3>I15. Rivet Crash</h3>
+<div class="knobs">A · Rivets &nbsp; B · Drag</div>
+<p>A thin crash falls away into tiny metallic rattles as the plate settles. Drag changes when the rattle dies.</p>
+<p><b>Reasoned:</b> The five current cymbals share a ring-modulated source. A separate rattle gives the tail a second texture.</p>
+<p class="risk"><b>Watch for:</b> Long tails compete with the shaker and need a sensible choke.</p>
+<small>Confidence 82% · Medium complexity</small>
+</article>
+<article id="i16">
+<div class="tag">Cowbell · 5 now / Resonance</div>
+<h3>I16. Cencerro</h3>
+<div class="knobs">A · Lip &nbsp; B · Palm</div>
+<p>A hollow metal mouth with a short stick clack. Move toward the closed end to damp the low ring before the upper clang.</p>
+<p><b>Reasoned:</b> All five use the two-square cowbell. A struck cavity offers a different sound from tuning two oscillators apart.</p>
+<p class="risk"><b>Watch for:</b> Keep this distinct from the ride dome and avoid confusing local damping with master Grip.</p>
+<small>Confidence 80% · Medium complexity</small>
+</article>
+<article id="i17">
+<div class="tag">Texture · 4 now / Motion</div>
+<h3>I17. Zip Tie</h3>
+<div class="knobs">A · Teeth &nbsp; B · Pull</div>
+<p>A stick runs over a row of ridges. Start with a slow rasp and finish in a tight buzz, or reverse the acceleration.</p>
+<p><b>Reasoned:</b> All four textures use FM. A controllable güiro-like scrape can act as a pickup into a snare.</p>
+<p class="risk"><b>Watch for:</b> Long scrapes need a clear end or they smear across the beat.</p>
+<small>Confidence 79% · Low complexity</small>
+</article>
+<article id="i18">
+<div class="tag">Zap · 5 now / Resonance</div>
+<h3>I18. Spring Drop</h3>
+<div class="knobs">A · Coil &nbsp; B · Catch</div>
+<p>A short impact sends a chirp down a spring. Reflections spread apart and return as little upward squeaks.</p>
+<p><b>Reasoned:</b> All five zaps use FM. A dispersive spring would bend different frequencies at different rates, unlike a single pitch sweep.</p>
+<p class="risk"><b>Watch for:</b> The most CPU-sensitive idea here. It must earn its place over an ordinary zap.</p>
+<small>Confidence 76% · High complexity</small>
+</article>
+<article id="i19">
+<div class="tag">Click · 4 now / Motion</div>
+<h3>I19. Latch</h3>
+<div class="knobs">A · Travel &nbsp; B · Weight</div>
+<p>A small plastic press followed by a heavier stop. Travel opens the gap between the two contacts.</p>
+<p><b>Reasoned:</b> The four clicks use FM, including Typewriter. A precise two-contact knock would add a tiny repeatable rhythm.</p>
+<p class="risk"><b>Watch for:</b> Less value if Hoop Knock already covers this timing range.</p>
+<small>Confidence 73% · Low complexity</small>
+</article>
+<h2 id="cuts">Rejection Summary</h2><table><thead><tr><th>Leave out for now</th><th>Why</th></tr></thead><tbody><tr><td>Another long sub kick</td><td>Subway, Warehouse and the existing pitch envelope already cover that role.</td></tr><tr><td>An eighth snare distinguished only by tuning</td><td>Snap, Shell, Tune and Decay already move the analog model there.</td></tr><tr><td>More vowel banks first</td><td>An unvoiced consonant adds a new rhythmic role before another sung sound.</td></tr><tr><td>Random timing or alternate samples</td><td>The useful variation here comes from the stroke, not from shifting the sequencer.</td></tr><tr><td>A two-slot kick plus click</td><td>A layered sound should not take half of the four-hit budget.</td></tr><tr><td>A new category for every instrument</td><td>Keep the existing categories and make the sound choices inside them more distinct.</td></tr></tbody></table>
+</main><footer>2026-12-19 10:07 SAST · Shawn’s question about original DRMS sound sources · ce-ideate</footer></body></html>

@@ -17,11 +17,28 @@ The grid above shows the 808 groove. Each groove plays twice in the demo. The au
 | 0:18 | **Ghost Choir** | 82 | Four synthetic voices trading phrases |
 | 0:24 | **Save Point** | 150 | A laser kick and an arcade melody |
 
-Choose from **100 sounds and 32 kits**. Put any sound in any slot. Give slot 9 a voice, a bell or a pluck to play a melody alongside the drums.
+Choose from **142 sounds and 38 kits**. Put any sound in any slot. Give slot 9 a voice, a bell or a pluck to play a melody alongside the drums.
+
+## Six new sound sources
+
+[**Hear just the six new kits · MP3, 28 seconds**](assets/drms-originals.mp3?raw=true)
+
+Dead Room (0:00), Loose Change (0:05), Palm Reader (0:09), Night Ferry (0:14), Glass House (0:20) and Tin Spring (0:24). Each groove plays twice, with levels matched for comparison.
+
+Version 0.5 adds 42 sounds across all 19 categories. Try **Dead Room** for a muffled snare and a picked bass, or **Night Ferry** for a minor chord over a spring and a hiss. [Try all six kits](INSTALL.md#try-the-new-instruments) or select **New only** in the listening desk.
+
+| Source | Try | What to listen for |
+|---|---|---|
+| Membrane | Tea Towel | Cloth shortens the drum ring while the wires still buzz. |
+| Particles | Seed Pod | Throw opens up the space between individual impacts. |
+| Metal | Bell & Bow | Position takes you from a clear ping to an edge wash. |
+| Contact | Finger Snap | Cup changes the hollow knock behind the fingertip. |
+| String | Palm Bass | The palm damps the upper harmonics before the low note. |
+| Chord | Dub Chord | Voicing brings in a seventh, then a ninth, without taking a second drum slot. |
 
 ## Play your first kit
 
-DRMS 0.3.0 requires Tracker Community Edition. It passed the [desktop checks](REPORT.md). The new preview controls still need a hardware check.
+DRMS 0.8.0 requires Tracker Community Edition. It passed the [desktop checks](REPORT.md). The third knob, Kit screen, sounds and Randomize Patch still need a hardware check.
 
 1. [Build the install ZIP](#build-on-macos).
 2. Back up your SD card. Follow the [installation guide](INSTALL.md) for your card’s `System` or `.system` folder.
@@ -32,6 +49,24 @@ DRMS 0.3.0 requires Tracker Community Edition. It passed the [desktop checks](RE
 To save a groove with a custom kit, select a rhythm under **Voice → Preview**. Save the patch under a new name. The rhythm uses your sounds and its own tempo.
 
 > **Before you sequence:** With Preview on, *any* MIDI 60 triggers the groove. MIDI 61 still plays the kick. The regular kits have Preview off.
+
+### Build a kit
+
+Open **Edit Patch → Voice**. The screen title reads **Kit**. The first nine rows show the sound on each note. Set **1 C5** to **Felt Kick** and **2 D5** to **Tea Towel**.
+
+Open **Kick** to adjust **Beater**, **Pillow** and **Shell**, or **Snare** to adjust **Cloth**, **Wires** and **Tension**. All three names follow your sound choice. Each drum also has its own **Drive Send** and **Squash Send** below Filter.
+
+### Try the third knob
+
+Leave it at **50%** for the original sound. On **Clap**, turn **Crowd** left for one handclap or right for a cluster. On **Analog Kick**, change **Weight** without changing the click. On **Dub Chord**, turn **Strum** either way to hear the notes arrive in opposite orders.
+
+After a build, open `build/audition/compare/index.html`. Play the five settings, then select **Change A & B** and play them again. The comparison matches energy so a louder hit does not win by default. The main gallery keeps the original levels for all 142 sounds.
+
+### Roll a random kit
+
+In **Edit Patch**, hold **Shift** and press **Init Patch**. Its label changes to **Randomize Patch**. Each press picks nine different sounds. The kick stays on C5, the snare on D5 and the two hats still choke each other. Try it on a pattern you already like.
+
+Save any edits you want to keep before pressing it. When you get a kit you like, press **Save** and give it a name. Reloading that patch plays the same kit. [What changes on each roll](INSTALL.md#randomize-patch).
 
 ### Eight drums in one row
 
@@ -45,12 +80,20 @@ In **Edit Patch**, use the eight pads on the right, one row up from the bottom. 
 
 MIDI notes below 60 or above 72 play slot 9 at different pitches. See the [full MIDI map](INSTALL.md#play) for the other keys.
 
+### Play the same pattern three ways
+
+1. Load the 808. Alternate soft and loud snare hits. Turn up **Voice → Touch** to bring out more wire snap on accents.
+2. Enable **Strokes**. Substitute D♯5 for a snare hit or G♯5 for a clap. The clap adds a grace note without a second voice.
+3. Turn **M6 (Grip)** from tight to loose. The hats open up and the clap spreads while the kick stays put.
+
+Try **Knob Mode → Morph** for a different sweep on each sound. Turn up **Saturate** to soften peaks across the whole kit. [See the five alternate strokes and control ranges.](INSTALL.md#expression)
+
 ### Shape a hit
 
 - **Add a click.** Load the 909 kick. Compare **Pitch Env** at Off and +24 semitones with **Pitch Decay** at 12 ms. The tail stays in tune.
 - **Stretch a bend.** In Sunday Dub, slot 8 drops eight semitones over 59 ms. Shorten **Pitch Decay** without changing the drum’s length.
-- **Duck the hats.** Turn up **Squash**. Set **Squash 1** to zero. The kick controls the compressor but stays dry.
-- **Distort one drum.** Set the other slots’ **Drive** sends to zero. Turn up **Drive** from tape saturation through overdrive to fuzz.
+- **Duck the hats.** Turn up **Squash**. Set **Kick → Squash Send** to zero. The kick controls the compressor but stays dry.
+- **Distort one drum.** Set the other slots’ **Drive Send** controls to zero. Turn up **Drive** from tape saturation through overdrive to fuzz.
 
 ## Build on macOS
 
@@ -66,7 +109,7 @@ open build/audition/index.html
 
 | Output | Contents |
 |:---|:---|
-| `dist/DRMS-0.3.0.zip` | The plugin, 32 kits, 32 preview copies, installation guide and license |
+| `dist/DRMS-0.8.0.zip` | The plugin, 38 kits, 38 preview copies, installation guide and license |
 | `build/audition/index.html` | Offline listening desk with kit search, a shortlist, pitch comparisons and control sweeps |
 | `build/DRMS.psyn` | The plugin alone |
 
