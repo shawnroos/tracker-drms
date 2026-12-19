@@ -18,10 +18,13 @@ def measure(m, voice, models, recipes=None):
     m.uc.ctl_flush_tb()
     m.reset_stack_watermark()
 
-    def scene(sound, count, automate=False, send=1, restrike=False, bend=False):
+    def scene(sound, count, automate=False, send=1, restrike=False, bend=False, expressive=False):
         m.audio("voice_reset", [voice])
+        for pid,value in enumerate((2,1,1,1,1) if expressive else (1,0,0,0,0),131):
+            m.set_param([voice],pid,value)
         for i in range(9):
             m.set_param([voice],94+i,send)
+            m.set_param([voice],136+i,.72 if automate else 1)
             m.set_param([voice],112+2*i,5 if bend else 1)
             m.set_param([voice],113+2*i,100 if bend else 12)
             for field,x in ((0,sound),(1,.5),(2,.5),(7,0),(8,.55 if automate else .85)):
@@ -33,13 +36,17 @@ def measure(m, voice, models, recipes=None):
         for block in range(8):
             m.instructions = 0
             if automate:
-                # Occupy all nine filter histories, then move both nonlinear
+                # Occupy all nine filter histories, then move all three nonlinear
                 # axes, pan, filter and compressor together on a busy block.
                 notes = BURSTS.get(block, ())
                 if block == 6:
                     if restrike:
-                        notes = BURSTS[2]
+                        notes = (61,63,64,66) if expressive else BURSTS[2]
+                    if expressive:
+                        m.set_param([voice],133,-1)
+                        m.set_param([voice],135,.6)
                     for i in range(9):
+                        m.set_param([voice],136+i,1.37)
                         for field,x in ((1,.72),(2,.36),(7,.65),(8,.98)):
                             m.set_param([voice], 10*i+field, x)
                     m.set_param([voice],91,.7)
@@ -59,6 +66,8 @@ def measure(m, voice, models, recipes=None):
             label += ' + MIDI'
         if bend:
             label += ' + pitch'
+        if expressive:
+            label += ' + expression'
         row = (label, sum(counts)//len(counts), max(counts))
         results.append(row)
         if not automate:
@@ -81,6 +90,7 @@ def measure(m, voice, models, recipes=None):
             scene(i,4,True,.5)
             scene(i,4,True,.5,True)
             scene(i,4,True,.5,True,True)
+            scene(i,4,True,.5,True,True,True)
         worst = max(results[start:],key=lambda row: row[2])
         print("  CPU worst of %d automation scenes: %s mean %d max %d" %
               (len(results)-start,*worst))
@@ -97,6 +107,21 @@ def measure(m, voice, models, recipes=None):
         results.append(('preview start', m.instructions, m.instructions))
         print('  CPU preview start:', m.instructions)
         m.note_off(voice, 60)
+
+        # CE masks interrupts throughout the roll, each Sound metadata
+        # rebuild and the final parameter batch. Count plugin work only.
+        m.patch_sets.clear()
+        m.instructions = 0
+        m.count_instructions = True
+        m.audio("randomize_patch", [m.host_patch, 1234])
+        for pid, _, _, _ in m.patch_sets:
+            if m.metadata['params'][pid]['invalidates_metadata']:
+                m.create_metadata()
+        for pid in m.metadata['params']:
+            m.set_param([voice], pid, m.patch_values[pid])
+        m.count_instructions = False
+        results.append(('random kit + editor refresh', m.instructions, m.instructions))
+        print('  CPU random kit including editor refresh:', m.instructions)
     finally:
         m.count_instructions = False
         m.uc.hook_del(hook)

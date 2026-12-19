@@ -15,6 +15,16 @@ consonant used to read the following frame even with zero blend. The last
 phoneme has no following frame. ASan caught this in the vocal corner sweep;
 non-interpolated playback now passes the current frame twice.
 
+The third controls extend the existing synthesis paths. In `drums/`,
+`analog_snare_drum.h` accepts wire damping and colour, and `hi_hat.h`
+adjusts oscillator spacing, noise clock and attack contour. Both inputs
+default to zero. `voice.h`, `voice.cc` and `engine/engine.h` pass an optional
+exciter amount to `engine/fm_engine.cc` (carrier phase feedback) and
+`engine/modal_engine.cc` (mallet resonance in `physical_modelling/modal_voice.h`
+and `.cc`). The latter skips writing unused auxiliary audio when requested.
+Explicit float absolute-value intrinsics avoid library calls in the
+freestanding ARM build.
+
 The rate changes below are needed because the Tracker renders at exactly 44,100 Hz, while the Plaits
 module runs at a nominal 48 kHz (47,872.34 Hz real). Everything else is upstream code at the
 commits named in `NOTICE.md`.

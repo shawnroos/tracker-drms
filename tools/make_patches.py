@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 import patch_codec as codec
+from drms_params import PATCH_KEYS
 from catalogue import rows
 from psyn_emu import Machine, firmware_deserialize, firmware_params
 
@@ -23,10 +24,10 @@ def encode(meta, changes):
     p = codec.new_message('Patch')
     p['instrumentTypeId'] = 701
     params = firmware_params(meta)
-    assert not changes.keys() - {x['name'] for x in params}
-    for spec in params:
+    assert not changes.keys() - set(PATCH_KEYS)
+    for key,spec in zip(PATCH_KEYS,params,strict=True):
         entry = codec.new_message('Param')
-        entry['value'] = float(changes.get(spec['name'],spec['default']))
+        entry['value'] = float(changes.get(key,spec['default']))
         p['params'].append(entry)
     for i,m in meta['macros'].items():
         target = p['macros'][i]
@@ -48,6 +49,8 @@ def decode(path, params):
     fields = dict(line.split('=',1) for line in result.stdout.splitlines())
     if int(fields['instrumentTypeId'])!=701 or int(fields['params_count'])!=len(params):
         raise ValueError('wrong engine or parameter count')
+    if fields['macro.5'].split('|')[:4]!=['Grip','1','1','133:1']:
+        raise ValueError('M6 must control bipolar Grip')
     stored=[]
     for i,spec in enumerate(params):
         present,x=fields[f'param.{i}'].split(',')
@@ -130,7 +133,7 @@ def main():
         dest=OUT/(name+'.patch')
         dest.write_bytes(data)
         values=decode(dest,params)
-        assert np.allclose(values,[changes.get(p['name'],p['default']) for p in params])
+        assert np.allclose(values,[changes.get(key,p['default']) for key,p in zip(PATCH_KEYS,params,strict=True)])
         assert codec.encode_patch(*codec.decode_patch(data))==data
         voice=m.create_voice(0)
         reference = pattern(m,voice,values,name)

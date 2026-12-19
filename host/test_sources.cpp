@@ -103,7 +103,8 @@ void TestEveryRecipeSoundsThenSilences() {
 // --- two strikes of one recipe, 2 s apart, are identical -------------------
 void TestStrikesAreIdentical() {
   std::printf("[two strikes 2 s apart are identical]\n");
-  for (const char* name : {"Analog Kick", "Closed Hat", "Floor Tom", "Clap", "Cowbell"}) {
+  for (const char* name : {"Analog Kick", "Closed Hat", "Floor Tom", "Clap", "Cowbell",
+                           "Tea Towel", "Seed Pod", "Bell & Bow", "Latch", "Palm Bass", "Dub Chord"}) {
     const Recipe& r = *Find(name);
     auto e = NewEngine();
     e->Strike(r, Hit());
@@ -355,9 +356,45 @@ void TestAttackFade() {
   }
 }
 
+void TestMorphPaths() {
+  for(const auto& r:drms::kRecipes) {
+    auto strike=[&](bool morph,float a,float b,float c=.5f) {
+      auto engine=NewEngine();
+      auto in=Hit();
+      in.morph=morph;
+      in.knob_a=a;
+      in.knob_b=b;
+      in.knob_c=c;
+      engine->Strike(r,in);
+      return RenderSeconds(*engine,.08);
+    };
+    CHECK(strike(false,.5f,.5f)==strike(true,.5f,.5f),"%s: Morph centre",r.name);
+    for(bool morph:{false,true}) {
+      float prior[drms::kNumValues];
+      drms::MapKnobs(r,.2f,.8f,prior);
+      if (morph) drms::Morph(r,.2f,.8f,prior);
+      float centre[drms::kNumValues];
+      std::copy_n(prior,drms::kNumValues,centre);
+      drms::Characterize(r,.5f,morph,centre);
+      CHECK(std::equal(prior,prior+drms::kNumValues,centre),"%s: neutral third knob",r.name);
+    }
+    for(float c:{.25f,.75f})
+      CHECK(strike(false,.5f,.5f,c)!=strike(true,.5f,.5f,c),"%s: third Morph path",r.name);
+    for(bool first:{false,true}) {
+      int changes=0;
+      for(float x:{0.f,.25f,.75f,1.f}) {
+        float a=first?x:.5f, b=first?.5f:x;
+        if(strike(false,a,b)!=strike(true,a,b)) ++changes;
+      }
+      CHECK(changes>=2,"%s: Morph knob %c needs a second path",r.name,first?'A':'B');
+    }
+  }
+}
+
 void TestKnobsAreLive() {
   std::printf("[Knob A/B change a ringing sound]\n");
-  for (const char* name : {"Analog Kick", "Closed Hat", "Wood Block", "Clap", "Cowbell"}) {
+  for (const char* name : {"Analog Kick", "Closed Hat", "Wood Block", "Clap", "Cowbell",
+                           "Heel Toe", "Seed Pod", "Cencerro", "Tss Kah", "Palm Bass", "Dub Chord"}) {
     const Recipe& r = *Find(name);
     std::vector<float> plain, moved;
     for (int variant = 0; variant < 2; ++variant) {
@@ -517,10 +554,10 @@ void TestKickBody() {
 
 void TestRecipeTable() {
   std::printf("[recipe table]\n");
-  CHECK(drms::kNumRecipes == 100, "100 recipes expected, found %d", drms::kNumRecipes);
-  bool kinds[3] = {false, false, false};
+  CHECK(drms::kNumRecipes == 142, "142 recipes expected, found %d", drms::kNumRecipes);
+  bool kinds[4] = {};
   for (const Recipe& r : drms::kRecipes) kinds[static_cast<int>(r.kind)] = true;
-  CHECK(kinds[0] && kinds[1] && kinds[2], "a source kind has no recipe");
+  CHECK(kinds[0] && kinds[1] && kinds[2] && kinds[3], "a source kind has no recipe");
   CHECK(std::strlen(Find("Clap")->knob_a.axis) <= 8, "axis name too long");
 }
 
@@ -572,6 +609,7 @@ int main(int argc, char** argv) {
   TestVelocityFloor();
   TestAttackFade();
   TestKnobsAreLive();
+  TestMorphPaths();
   TestOneEngineAnyKind();
   return Finish("SOURCE TESTS");
 }

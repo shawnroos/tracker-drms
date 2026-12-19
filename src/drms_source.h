@@ -29,7 +29,8 @@
 #include <cstring>
 
 #include "drms_gen.h"
-#include "drms_sounds.h"
+#include "drms_character.h"
+#include "drms_original.h"
 
 #include "plaits/dsp/drums/analog_bass_drum.h"
 #include "plaits/dsp/drums/analog_snare_drum.h"
@@ -59,6 +60,9 @@ struct StrikeInput {
   float decay_scale = 1.0f;  // multiplies the mapped amplitude or model decay
   float pitch_env = 0.0f;    // semitones above the tuned note
   float pitch_decay_ms = 12.0f;
+  bool flam = false;
+  bool morph = false;
+  float knob_c = .5f;
 };
 
 // Output below this is treated as silence: 3 steps of a 16-bit sample.
@@ -69,7 +73,8 @@ constexpr float kClosedLevel = 1e-4f;
 // Attack fade-in and, for sounds that need it, the exponential decay.
 class AmpEnvelope {
  public:
-  void Start(float attack_ms, bool decays, float decay_ms) {
+  void Start(float attack_ms, bool decays, float decay_ms, bool grace=false) {
+    hold_=grace ? int(.028f*plaits::kSampleRate) : 0;
     const float samples = attack_ms * 0.001f * plaits::kSampleRate;
     fade_ = samples < 1.0f ? 1.0f : 0.0f;
     fade_step_ = samples < 1.0f ? 0.0f : 1.0f / samples;
@@ -81,7 +86,8 @@ class AmpEnvelope {
   float Tick() {
     fade_ = std::min(1.0f, fade_ + fade_step_);
     const float g = fade_ * level_;
-    level_ *= decay_;
+    if (hold_>0) --hold_;
+    else level_ *= decay_;
     if (decays_ && level_ < kClosedLevel) level_ = 0.0f;
     return g;
   }
@@ -93,6 +99,7 @@ class AmpEnvelope {
   float level_ = 0.0f;
   float decay_ = 1.0f;
   bool decays_ = false;
+  int hold_ = 0;
 };
 
 // ---------------------------------------------------------------------------
@@ -119,30 +126,32 @@ class PitchDrop {
 };
 
 // Reinforce the first few cycles, not the model's initial pitch snap or
-// long sub tail. Toms share the same resonator but bypass this contour.
+// long sub tail. Toms blend a tuned overtone instead, silent at centre.
 class KickBody {
  public:
-  void Start(bool enabled) {
-    sample_ = enabled ? 0 : end;
-    if (enabled) {
-      band_.Init();
-      band_.set_f_q<stmlib::FREQUENCY_ACCURATE>(85.f / plaits::kSampleRate, .7f);
-    }
+  void Start(bool kick, float f0) {
+    kick_ = kick;
+    sample_ = 0;
+    band_.Init();
+    const float centre = kick ? 85.f / plaits::kSampleRate : std::min(.38f,2.4f*f0);
+    band_.set_f_q<stmlib::FREQUENCY_ACCURATE>(centre, kick ? .7f : 1.9f);
   }
 
-  void Process(float* out, size_t size) {
+  void Process(float* out, size_t size, float amount) {
+    const float gain = kick_ ? .55f+1.05f*amount : 1.8f*amount;
     for (size_t i = 0; i < size && sample_ < end; ++i, ++sample_) {
       const float body = band_.Process<stmlib::FILTER_MODE_BAND_PASS_NORMALIZED>(out[i]);
       if (sample_ < onset) continue;
       const float rise = float(sample_ - onset) / (peak - onset);
       const float fall = float(end - sample_) / (end - peak);
-      out[i] += body * (.55f * std::min(rise, fall));
+      out[i] += body * (gain * std::min(rise, fall));
     }
   }
 
  private:
   static constexpr int onset = 265, peak = 529, end = 4410;  // 6, 12, 100 ms
   int sample_ = end;
+  bool kick_ = false;
   stmlib::Svf band_;
 };
 
@@ -151,8 +160,8 @@ class DrumSource {
   // `values` are the recipe values with knobs and decay applied.
   void Strike(const Recipe& recipe, float note, float accent) {
     model_ = static_cast<DrumModel>(recipe.model);
-    body_.Start(recipe.type == SoundType::kKick && model_ == DrumModel::kAnalogBass);
     f0_ = plaits::NoteToFrequency(note);
+    if (model_ == DrumModel::kAnalogBass) body_.Start(recipe.type==SoundType::kKick,f0_);
     accent_ = accent;
     trigger_ = true;
     // Clear everything first: some members are not set by Init().
@@ -176,7 +185,7 @@ class DrumSource {
       case DrumModel::kAnalogBass:
         analog_bass_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
                             v[val::kAnalogBassAttackFm], v[val::kAnalogBassSelfFm], out, size);
-        body_.Process(out, size);
+        body_.Process(out, size, v[val::kBody]);
         break;
       case DrumModel::kSyntheticBass:
         synthetic_bass_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
@@ -185,7 +194,7 @@ class DrumSource {
         break;
       case DrumModel::kAnalogSnare:
         analog_snare_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
-                             v[val::kSnareSnappy], out, size);
+                             v[val::kSnareSnappy], out, size, v[val::kRattle]);
         break;
       case DrumModel::kSyntheticSnare:
         synthetic_snare_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
@@ -193,11 +202,11 @@ class DrumSource {
         break;
       case DrumModel::kHatSquare:
         hat_square_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
-                           v[val::kHatNoisiness], temp1, temp2, out, size);
+                           v[val::kHatNoisiness], temp1, temp2, out, size, v[val::kMetal]);
         break;
       case DrumModel::kHatRingMod:
         hat_ring_.Render(false, trigger, accent_, f0, v[val::kDrumTone], v[val::kDrumDecay],
-                         v[val::kHatNoisiness], temp1, temp2, out, size);
+                         v[val::kHatNoisiness], temp1, temp2, out, size, v[val::kMetal]);
         break;
     }
     for (size_t i = 0; i < size; ++i) out[i] *= kOutputGain;
@@ -268,7 +277,8 @@ class VoiceSource {
     patch_.morph = v[val::kVoiceMorph];
     patch_.frequency_modulation_amount = v[val::kVoicePitchEnv];
     patch_.timbre_modulation_amount = v[val::kVoiceTimbreEnv];
-    patch_.morph_modulation_amount = v[val::kVoiceMorphEnv];
+    const bool speech = patch_.engine==15;
+    patch_.morph_modulation_amount = speech ? v[val::kVoiceMorphEnv] : 0.f;
     patch_.decay = v[val::kVoiceLpgDecay];
     patch_.lpg_colour = v[val::kVoiceLpgColour];
     mods_.trigger = high ? 1.0f : 0.0f;
@@ -276,7 +286,7 @@ class VoiceSource {
     mods_.level_patched = true;
     mods_.level = 1.0f;  // Only the output envelope controls amplitude decay.
 
-    voice_.Render(patch_, mods_, frames_, size, false);
+    voice_.Render(patch_, mods_, frames_, size, false, speech ? 0.f : v[val::kExciter]);
     for (size_t i = 0; i < size; ++i)
       out[i] = static_cast<float>(frames_[i].out) * (1.0f / 32768.0f);
   }
@@ -320,7 +330,8 @@ class Engine {
     float decay = MapDecay(recipe, in.decay) * in.decay_scale;
 
     smoothing_ = false;
-    MapKnobs(recipe, in.knob_a, in.knob_b, values_);
+    morph_ = in.morph;
+    SetTargets(in.knob_a, in.knob_b, in.knob_c, values_);
     const bool amp_decay = kAmpEnvelopeDecay(recipe);
     decay_slot_ = amp_decay ? -1 : recipe.decay_target;
     if (decay_slot_ >= 0) {
@@ -329,11 +340,14 @@ class Engine {
       decay_value_ = decay;
       values_[decay_slot_] = decay;
     }
-    envelope_.Start(attack_ms, amp_decay, decay);
+    envelope_.Start(attack_ms, amp_decay, decay, amp_decay && in.flam);
     pitch_.Start(in.pitch_env, in.pitch_decay_ms);
 
     rng_ = kDrumSeed;
     switch (recipe.kind) {
+      case SourceKind::kOriginal:
+        original_.Strike(recipe, note, in.flam);
+        break;
       case SourceKind::kDrum:
         drum_.Strike(recipe, note, accent_);
         break;
@@ -341,7 +355,7 @@ class Engine {
         voice_.Strike(recipe.model, note, new_owner);
         break;
       case SourceKind::kGenerator:
-        StrikeGenerator(recipe, note);
+        StrikeGenerator(recipe, note, in.flam);
         break;
     }
     active_ = true;
@@ -351,10 +365,10 @@ class Engine {
 
   // Live: the knobs move the values they are mapped to. The decay chosen at
   // the strike stays.
-  void SetKnobs(float knob_a, float knob_b) {
+  void SetKnobs(float knob_a, float knob_b, float knob_c=.5f) {
     if (recipe_ == nullptr) return;
     // Map nonlinear targets once per control event, not once per block.
-    MapKnobs(*recipe_, knob_a, knob_b, targets_);
+    SetTargets(knob_a, knob_b, knob_c, targets_);
     if (decay_slot_ >= 0) targets_[decay_slot_] = decay_value_;
     smoothing_ = true;
   }
@@ -383,6 +397,9 @@ class Engine {
       }
     }
     switch (recipe_->kind) {
+      case SourceKind::kOriginal:
+        original_.Render(values_,pitch,out,n);
+        break;
       case SourceKind::kDrum: {
         const uint32_t outer = stmlib::Random::state();
         stmlib::Random::Seed(rng_);
@@ -442,12 +459,19 @@ class Engine {
   static constexpr uint32_t kDrumSeed = 0x2545F491u;
   // Drum and generator sounds decay smoothly: this much silence ends them.
   static constexpr int kSilentBlocks = static_cast<int>(0.02f * 44100.0f / plaits::kBlockSize);
+  bool morph_ = false;
+  void SetTargets(float a,float b,float c,float* dst) const {
+    MapKnobs(*recipe_,a,b,dst);
+    if (morph_) Morph(*recipe_,a,b,dst);
+    Characterize(*recipe_,c,morph_,dst);
+  }
+
   static constexpr int kStartBlocks = 4;
 
   // Host-enveloped oscillators can run indefinitely behind a closed envelope.
   bool Finished() const {
     if (recipe_->kind == SourceKind::kVoice && decay_slot_ >= 0) return voice_.OwnDecayFinished(silent_blocks_);
-    if (recipe_->kind == SourceKind::kVoice) return envelope_.finished();
+    if (kAmpEnvelopeDecay(*recipe_)) return envelope_.finished();
     return age_blocks_ > kStartBlocks && silent_blocks_ >= kSilentBlocks;
   }
 
@@ -463,7 +487,7 @@ class Engine {
     }
   }
 
-  void StrikeGenerator(const Recipe& r, float note) {
+  void StrikeGenerator(const Recipe& r, float note, bool flam) {
     const float ratio = stmlib::SemitonesToRatio(note - r.home_pitch);
     pitch_ratio_ = ratio;
     generator_bent_ = false;
@@ -471,7 +495,7 @@ class Engine {
     if (r.model == static_cast<uint8_t>(GenModel::kClap)) {
       clap_.Strike(v[val::kClapFreq] * ratio, v[val::kClapQ], v[val::kClapSpacing],
                    v[val::kClapTail], static_cast<int>(v[val::kClapBursts] + 0.5f),
-                   v[val::kClapBurstDecay], v[val::kClapTailLevel]);
+                   v[val::kClapBurstDecay], v[val::kClapTailLevel], flam);
     } else {
       cowbell_.Strike(v[val::kCowbellFreqA] * ratio, v[val::kCowbellFreqB] * ratio,
                       v[val::kCowbellFilter] * ratio, v[val::kCowbellQ], v[val::kCowbellFast],
@@ -500,6 +524,7 @@ class Engine {
   VoiceSource voice_;
   ClapGenerator clap_;
   CowbellGenerator cowbell_;
+  OriginalSource original_;
 };
 
 }  // namespace drms

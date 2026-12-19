@@ -184,6 +184,67 @@ int main() {
     const auto stolen = attack(true);
     CHECK(fresh == stolen && fresh != decltype(fresh){}, "fresh stolen owner %d",sound);
   }
+  // Every recipe responds to velocity; at the reference velocity it nulls.
+  for (int sound=0;sound<kNumRecipes;++sound) {
+    auto strike = [&](int velocity,float touch) {
+      reset();
+      k.slots[0].sound=sound;
+      k.expression.touch=touch;
+      k.Hit(60,velocity);
+      std::array<Block,96> result;
+      for(auto& block:result) {
+        run(1);
+        block=out[0];
+        for(float sample:block) CHECK(std::isfinite(sample),"finite hit %d",sound);
+      }
+      return result;
+    };
+    CHECK(strike(90,1)==strike(90,0),"Touch reference %d",sound);
+    for(int v:{60,120}) CHECK(strike(v,1)!=strike(v,0),"Touch response %d at %d",sound,v);
+  }
+  // Check the delayed strike separately from the live edit: an edit
+  // after Note On must not rewrite the queued clap's burst count.
+  auto crowd = [&](float atHit,float afterHit,float live) {
+    reset();
+    k.slots[4].sound=4;
+    k.Hit(67,90);
+    run(20);
+    k.slots[4].c=atHit;
+    k.Hit(67,90);
+    k.slots[4].c=afterHit;
+    run(8);
+    k.slots[4].c=live;
+    std::array<Block,260> result;
+    for(auto& block:result) { run(1); block=out[4]; }
+    return result;
+  };
+  CHECK(crowd(0,1,0)==crowd(0,0,0),"queued Crowd latches the strike");
+  CHECK(crowd(0,1,1)!=crowd(1,1,1),"third knob at strike");
+  CHECK(crowd(1,1,0)!=crowd(1,1,1),"third knob live");
+  auto queuedClap = [&](bool change, bool edit) {
+    reset();
+    k.expression={1,.7f,true};
+    k.slots[4].sound=4;
+    k.Hit(67,90);
+    run(25);
+    k.Hit(68,72);
+    if(change) k.expression={};
+    run(10);
+    if(edit) k.slots[4].b=.9f;
+    std::array<Block,180> result;
+    for(auto& block:result) { run(1); block=out[4]; }
+    return result;
+  };
+  const auto flam=queuedClap(false,false);
+  CHECK(flam==queuedClap(true,false),"queued expression latched");
+  CHECK(flam!=queuedClap(true,true),"live knobs under expression");
+  auto energy=[&](int start) {
+    float sum=0;
+    for(int i=start;i<start+10;i++)
+      for(float x:flam[i]) sum+=x*x;
+    return sum;
+  };
+  CHECK(energy(0)>1e-5f && energy(101)>100*energy(90),"delayed clap cluster");
   std::printf("Kit: %d failures\n",g_failures);
   return g_failures!=0;
 }

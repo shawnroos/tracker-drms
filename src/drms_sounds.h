@@ -1,7 +1,7 @@
 // DRMS sound recipes.
 //
 // A recipe is one row of the sound table. It says which source plays the
-// sound, the fixed starting values, what the two character knobs move, and how
+// sound, the fixed starting values, what the first two character knobs move, and how
 // the stored Tune, Attack and Decay values map to real units for this sound.
 //
 // Stored values are normalised and identical for every sound: Tune -1..+1,
@@ -15,6 +15,7 @@
 #ifndef DRMS_SOUNDS_H_
 #define DRMS_SOUNDS_H_
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -25,6 +26,7 @@ enum class SourceKind : uint8_t {
   kDrum,       // a Plaits drum class called directly
   kVoice,      // plaits::Voice, any of its 24 engines
   kGenerator,  // the clap or cowbell generator in drms_gen.h
+  kOriginal,   // DRMS models in drms_original.h
 };
 
 enum class DrumModel : uint8_t {
@@ -36,6 +38,7 @@ enum class DrumModel : uint8_t {
   kHatRingMod,  // ring-modulated hat with two-stage envelope
 };
 
+enum class Original : uint8_t { Membrane, Particles, Metal, Contact, String, Chord };
 enum class GenModel : uint8_t { kClap, kCowbell };
 
 // What an icon shows. Appended to as the catalogue grows.
@@ -66,6 +69,7 @@ enum class SoundType : uint8_t {
 constexpr int kNumValues = 8;
 
 namespace val {
+enum OriginalControl : int8_t { kA, kB, kStructure, kExcitation, kColour };
 // plaits::Voice sound (kVoice)
 enum Voice : int8_t {
   kVoiceHarmonics = 0,
@@ -100,7 +104,7 @@ enum Clap : int8_t {
   kClapQ,          // band-pass resonance
   kClapSpacing,    // ms between bursts
   kClapTail,       // tail decay, ms to -60 dB
-  kClapBursts,     // 1..4
+  kClapBursts,     // 1..7
   kClapBurstDecay, // ms to -60 dB for one burst
   kClapTailLevel,  // 0..1
 };
@@ -358,6 +362,44 @@ constexpr Recipe Vowel(const char* name,float pitch,float length,float bank,floa
   return r;
 }
 
+// Original models share an amplitude envelope in milliseconds. Structure
+// sets mode spacing, impact rate or chord quality; excitation sets the
+// strength of the noisy attack. Both remain available to Morph.
+struct Axis {
+  const char* name;
+  float curve = 1;
+};
+
+constexpr Recipe OriginalSound(const char* name, T type, Original model, float pitch,
+                               float ms, Axis a, Axis b, float structure, float excitation) {
+  Recipe r{};
+  for (int i=0; name[i]; ++i) r.name[i]=name[i];
+  r.type=type;
+  r.kind=SourceKind::kOriginal;
+  r.model=static_cast<uint8_t>(model);
+  r.home_pitch=pitch;
+  r.base[val::kStructure]=structure;
+  r.base[val::kExcitation]=excitation;
+  r.base[val::kColour]=.5f;
+  auto axis=[](Axis x,int8_t index) {
+    Knob knob{};
+    for (int i=0; x.name[i]; ++i) knob.axis[i]=x.name[i];
+    knob.target[0]={index,0,1,x.curve};
+    return knob;
+  };
+  r.knob_a=axis(a,val::kA);
+  r.knob_b=axis(b,val::kB);
+  r.tune_down=type==T::kPluck ? 24 : 12;
+  r.tune_up=12;
+  r.attack_max=std::min(ms*.32f,90.f);
+  r.attack_curve=2;
+  r.decay_min=ms*.15f;
+  r.decay_max=ms*1.85f;
+  r.decay_curve=1;
+  r.decay_target=-1;
+  return r;
+}
+
 inline constexpr Recipe kRecipes[] = {
   seed::AnalogKick,seed::AnalogSnare,seed::ClosedHat,seed::OpenHat,
   seed::Clap,seed::Cowbell,seed::BronzeCymbal,seed::RimShot,seed::FloorTom,
@@ -457,6 +499,55 @@ inline constexpr Recipe kRecipes[] = {
   Tone("Funk Hit",T::kStab,48,130,1.3,.74,.1,.25),
   Tone("Alarm",T::kStab,78,240,.36,.7,.21,.84),
   Tone("Bass Chop",T::kStab,33,190,1.9,.63,.06,.42),
+
+  // IDs 100–141. Preserve the previous Sound values in saved patches.
+  OriginalSound("Felt Kick",T::kKick,Original::Membrane,36,390,{"Beater",1.4},{"Pillow",.8},2.05,.30),
+  OriginalSound("Suitcase",T::kKick,Original::Membrane,42,255,{"Beater",.72},{"Pillow",1.3},2.72,.52),
+  OriginalSound("Big Skin",T::kKick,Original::Membrane,29,720,{"Beater",2},{"Pillow",1.7},1.56,.18),
+  OriginalSound("Tea Towel",T::kSnare,Original::Membrane,49,320,{"Cloth",.65},{"Wires",1.2},1.59,.62),
+  OriginalSound("Piccolo",T::kSnare,Original::Membrane,64,235,{"Cloth",1.55},{"Wires",.85},1.84,.82),
+  OriginalSound("Field Drum",T::kSnare,Original::Membrane,52,555,{"Cloth",1.8},{"Wires",.65},2.14,.54),
+  OriginalSound("Concert Tom",T::kTom,Original::Membrane,46,740,{"Spot",.9},{"Shell",1.2},1.59,.24),
+  OriginalSound("Rotary Tom",T::kTom,Original::Membrane,58,445,{"Spot",1.4},{"Shell",.6},1.92,.37),
+  OriginalSound("Heel Toe",T::kConga,Original::Membrane,57,360,{"Palm",.8},{"Edge",1.3},1.51,.51),
+  OriginalSound("Clay Pot",T::kConga,Original::Membrane,43,530,{"Palm",1.4},{"Edge",.65},2.63,.28),
+
+  OriginalSound("Seed Pod",T::kShaker,Original::Particles,82,310,{"Grain",1.2},{"Throw",.9},1,.75),
+  OriginalSound("Sand Tube",T::kShaker,Original::Particles,96,525,{"Grain",1.5},{"Throw",1.45},.27,.95),
+  OriginalSound("Pebbles",T::kShaker,Original::Particles,71,440,{"Grain",.7},{"Throw",.7},2.6,.46),
+  OriginalSound("Jingle Hat",T::kOpenHat,Original::Particles,98,580,{"Pairs",1.1},{"Swing",.85},1.1,.42),
+  OriginalSound("Anklets",T::kOpenHat,Original::Particles,87,820,{"Pairs",.6},{"Swing",1.4},1.9,.26),
+  OriginalSound("Coin Hat",T::kHat,Original::Particles,105,162,{"Pairs",1.3},{"Swing",1.2},.52,.59),
+  OriginalSound("Zip Tie",T::kTexture,Original::Particles,84,430,{"Teeth",.82},{"Pull",1},1.55,.34),
+  OriginalSound("Wash Board",T::kTexture,Original::Particles,67,650,{"Teeth",1.4},{"Pull",.68},2.35,.66),
+
+  OriginalSound("Bell & Bow",T::kRide,Original::Metal,83,1290,{"Position",.88},{"Wash",1.3},1.47,.35),
+  OriginalSound("Dry Dome",T::kRide,Original::Metal,91,850,{"Position",1.65},{"Wash",1.7},1.84,.19),
+  OriginalSound("Rivet Crash",T::kCymbal,Original::Metal,78,1570,{"Rivets",.8},{"Drag",.9},1.39,.73),
+  OriginalSound("Chain Splash",T::kCymbal,Original::Metal,96,750,{"Rivets",1.35},{"Drag",1.6},1.73,.58),
+  OriginalSound("Bowed Glass",T::kBell,Original::Metal,74,1650,{"Rub",.65},{"Beating",1.2},2.68,.14),
+  OriginalSound("Wine Stem",T::kBell,Original::Metal,87,1080,{"Rub",1.5},{"Beating",.75},3.24,.26),
+  OriginalSound("Cencerro",T::kCowbell,Original::Metal,71,520,{"Lip",1.1},{"Palm",.85},1.63,.29),
+  OriginalSound("Spring Drop",T::kZap,Original::Metal,56,940,{"Coil",.86},{"Catch",1.1},2.27,.27),
+
+  OriginalSound("Finger Snap",T::kClap,Original::Contact,76,156,{"Cup",1.2},{"Nail",.92},1.82,.73),
+  OriginalSound("Knuckle",T::kClap,Original::Contact,62,207,{"Cup",.8},{"Nail",1.4},2.54,.45),
+  OriginalSound("Stick Tip",T::kHat,Original::Contact,94,115,{"Tip",.72},{"Gap",1.35},2.05,.81),
+  OriginalSound("Hoop Knock",T::kRim,Original::Contact,75,188,{"Wood",1.15},{"Bounce",.86},2.89,.26),
+  OriginalSound("Latch",T::kClick,Original::Contact,87,139,{"Travel",1},{"Weight",.72},1.47,.58),
+  OriginalSound("Tss Kah",T::kVocal,Original::Contact,82,322,{"Tongue",1.35},{"Air",.8},2.7,.93),
+  OriginalSound("Chiff",T::kVocal,Original::Contact,91,495,{"Tongue",.7},{"Air",1.6},1.97,.72),
+  OriginalSound("Bubble",T::kZap,Original::Contact,60,227,{"Lift",.7},{"Pop",1.2},2.1,.3),
+
+  OriginalSound("Palm Bass",T::kPluck,Original::String,40,660,{"Pick",1.15},{"Mute",.82},.0002,.19),
+  OriginalSound("Gut String",T::kPluck,Original::String,53,930,{"Pick",1.6},{"Mute",1.5},.0006,.11),
+  OriginalSound("Music Box",T::kPluck,Original::String,79,1170,{"Pick",.64},{"Mute",1.8},.006,.065),
+  OriginalSound("Spring Wire",T::kPluck,Original::String,63,480,{"Pick",.86},{"Mute",1.15},.016,.34),
+  // Third interval in semitones. The other notes open around this interval.
+  OriginalSound("Dub Chord",T::kStab,Original::Chord,52,535,{"Voicing",1},{"Shade",1.25},3,.14),
+  OriginalSound("Sun Porch",T::kStab,Original::Chord,60,815,{"Voicing",.72},{"Shade",1.55},4,.045),
+  OriginalSound("Suspended",T::kStab,Original::Chord,55,430,{"Voicing",1.4},{"Shade",.76},5,.07),
+  OriginalSound("Cold Steps",T::kStab,Original::Chord,49,310,{"Voicing",.88},{"Shade",.58},2,.26),
 };
 } // namespace sounds
 using sounds::kRecipes;

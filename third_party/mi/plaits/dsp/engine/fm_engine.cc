@@ -109,7 +109,10 @@ void FMEngine::Render(
       float modulator_fb = feedback > 0.0f ? 0.25f * feedback * feedback : 0.0f;
       float modulator = SinePM(
           modulator_phase_, modulator_fb * previous_sample_);
-      float carrier = SinePM(carrier_phase_, amount * modulator);
+      // Carrier feedback remains audible at low index and high ratios
+      // where anti-aliasing has turned down the modulator.
+      float carrier = SinePM(carrier_phase_, amount * modulator +
+          0.18f * parameters.exciter * previous_sample_);
       float sub = SinePM(sub_phase_, amount * carrier * 0.25f);
       ONE_POLE(previous_sample_, carrier, 0.05f);
       carrier_downsampler.Accumulate(j, carrier);

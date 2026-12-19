@@ -54,7 +54,7 @@ class ModalVoice {
       float* temp,
       float* out,
       float* aux,
-      size_t size);
+      size_t size, float mallet = 0.0f);
   
  private:
   ResonatorSvf<1> excitation_filter_;

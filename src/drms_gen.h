@@ -38,22 +38,24 @@ inline float DecayPerSample(float ms) {
   return samples < 1.0f ? 0.0f : std::pow(0.001f, 1.0f / samples);
 }
 
-// Four noise bursts (or fewer) one spacing apart, then a tail that starts with
+// Up to seven noise bursts one spacing apart, then a tail that starts with
 // the last burst, all through a band-pass.
 class ClapGenerator {
  public:
   void Strike(float freq_hz, float q, float spacing_ms, float tail_ms, int bursts,
-              float burst_ms, float tail_level) {
+              float burst_ms, float tail_level, bool flam=false) {
     noise_.Seed(0x2545F491u);
     filter_.Init();
     Update(freq_hz, q, spacing_ms);
-    bursts_ = bursts < 1 ? 1 : (bursts > 4 ? 4 : bursts);
+    bursts_ = bursts < 1 ? 1 : (bursts > 7 ? 7 : bursts);
     burst_decay_ = DecayPerSample(burst_ms);
     tail_decay_ = DecayPerSample(tail_ms);
     tail_level_ = tail_level;
-    burst_env_ = 0.0f;
+    // The grace stroke shares the filter. Delay only the main cluster,
+    // independent of the live spacing between its individual bursts.
+    burst_env_ = flam ? .55f : 0.f;
     tail_env_ = 0.0f;
-    count_ = 0;
+    count_ = flam ? -static_cast<int>(.028f * plaits::kSampleRate) : 0;
     next_burst_ = 0;
   }
 
@@ -66,7 +68,7 @@ class ClapGenerator {
 
   void Render(float* out, size_t size) {
     for (size_t i = 0; i < size; ++i) {
-      if (next_burst_ < bursts_ && (next_burst_ == 0 || count_ >= spacing_)) {
+      if (next_burst_ < bursts_ && count_ >= (next_burst_ == 0 ? 0 : spacing_)) {
         count_ = 0;
         burst_env_ = 1.0f;
         ++next_burst_;

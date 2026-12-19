@@ -139,7 +139,8 @@ $(BUILD)/sdk/CHIP.psyn: $(BUILD)/sdk/OXIDE.psyn
 # Native tests (later units add the engine tests here)
 # ---------------------------------------------------------------------------
 HOST_FLAGS := -std=c++20 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-              $(PLAITS_DEFS) -DTEST -Wall -Wextra -I$(ROOT)/src -isystem $(MI) -I$(ROOT)/host
+              $(PLAITS_DEFS) -DTEST -Wall -Wextra -I$(ROOT)/src -isystem $(MI) -I$(ROOT)/host \
+              -I$(BUILD) -isystem $(SDK_DIR)/include
 
 HOST_MI_OBJS := $(patsubst $(MI)/%.cc,$(BUILD)/host/mi/%.o,$(MI_SRCS))
 
@@ -155,10 +156,14 @@ $(BUILD)/host/%: $(ROOT)/host/%.cpp $(CORE_HDRS) $(HOST_MI_OBJS) $(ROOT)/Makefil
 	@mkdir -p $(dir $@)
 	$(HOST_CXX) $(HOST_FLAGS) $< $(HOST_MI_OBJS) -o $@
 
-test: $(VENV)/.ready $(BUILD)/host/render_sound $(BUILD)/host/test_sources $(BUILD)/host/test_kit $(BUILD)/host/test_fx
+$(BUILD)/host/test_random: $(BUILD)/grooves.h $(SDK_DIR)/include/psyn/psyn_random.h
+
+test: $(VENV)/.ready $(BUILD)/host/test_random $(BUILD)/host/render_sound $(BUILD)/host/test_sources $(BUILD)/host/test_original $(BUILD)/host/test_kit $(BUILD)/host/test_fx
 	sh $(ROOT)/tools/test_dependencies.sh
 	$(BUILD)/host/test_sources
+	$(BUILD)/host/test_original
 	$(BUILD)/host/test_kit
+	$(BUILD)/host/test_random
 	$(BUILD)/host/test_fx
 	$(VENV_PY) $(ROOT)/tools/catalogue.py
 
@@ -181,7 +186,7 @@ $(BUILD)/emu.json: $(BUILD)/DRMS.psyn $(BUILD)/sdk/OXIDE.psyn $(VENV)/.ready \
 	  --elf $(BUILD)/DRMS.elf --map $(BUILD)/DRMS.map --tracker-ce $(TRACKER_CE) \
 	  --toolchain $(TOOLCHAIN) --reference-elf $(BUILD)/sdk/OXIDE.elf \
 	  --reference-psyn $(BUILD)/sdk/OXIDE.psyn --factory-patches $(FACTORY_PATCHES) \
-	  --expect-param-count 131
+	  --expect-param-count 145
 	$(VENV_PY) $(ROOT)/tools/psyn_emu.py $(BUILD)/DRMS.psyn --map $(BUILD)/DRMS.map \
 	  $(addprefix --baseline ,$(BASELINES)) --json $(BUILD)/emu.json.tmp
 	@mv $(BUILD)/emu.json.tmp $@

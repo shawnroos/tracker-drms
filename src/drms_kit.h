@@ -1,6 +1,6 @@
 #pragma once
 #include <array>
-#include "drms_source.h"
+#include "drms_expression.h"
 
 namespace drms {
 constexpr int SlotFor(int note) {
@@ -15,7 +15,7 @@ inline float HitGain(int velocity) {
 
 struct Slot {
   int sound=0, chokes=0; // target is one-based, zero disables
-  float a=.5f,b=.5f,tune=0,attack=0,decay=.5f;
+  float a=.5f,b=.5f,c=.5f,tune=0,attack=0,decay=.5f;
   float level=1,pan=0,filter=.5f,drive=1,squash=1;
   float pitch_env=0, pitch_decay_ms=12;
 };
@@ -28,6 +28,7 @@ class Kit {
     int slot=-1,note=-1;
     const Recipe* recipe=nullptr;
     StrikeInput input{};
+    KnobOffsets offset{};
   };
   class Lane {
     enum class State { Idle, Playing, Fading };
@@ -37,7 +38,7 @@ class Kit {
     int remaining = 0;
     unsigned age = 0;
     float peak = 0;
-    float a = 0, b = 0;
+    float a = 0, b = 0, c = .5f;
 
     // A retrigger keeps the same owner's oscillator phase. A different
     // slot, pitched note or recipe must not inherit the outgoing voice.
@@ -50,7 +51,11 @@ class Kit {
       peak = 0;
       a = hit.input.knob_a;
       b = hit.input.knob_b;
-      engine.Strike(*hit.recipe, hit.input);
+      c = hit.input.knob_c;
+      auto strike = hit.input;
+      strike.knob_a = hit.offset.A(a);
+      strike.knob_b = hit.offset.B(b);
+      engine.Strike(*hit.recipe, strike);
       state = State::Playing;
     }
 
@@ -96,10 +101,11 @@ class Kit {
       if (!Active()) return;
       const auto& settings = slots[current.slot];
       auto& dst = out[current.slot];
-      if (a != settings.a || b != settings.b) {
+      if (a != settings.a || b != settings.b || c != settings.c) {
         a = settings.a;
         b = settings.b;
-        engine.SetKnobs(a,b);
+        c = settings.c;
+        engine.SetKnobs(current.offset.A(a),current.offset.B(b),c);
       }
       Block samples;
       engine.RenderBlock(samples.data());
@@ -145,6 +151,7 @@ class Kit {
  public:
   std::array<Slot,9> slots{};
   float scale=1;
+  Expression expression;
 
   void Hit(int note,int velocity) {
     if(note<0 || note>127 || velocity<=0 || velocity>127) return;
@@ -156,6 +163,8 @@ class Kit {
     HitData hit{s,note,&recipe,{s==8 ? note-60.f : 0.f,HitGain(velocity),
                                 p.tune,p.attack,p.decay,p.a,p.b,scale,
                                 p.pitch_env,p.pitch_decay_ms}};
+    hit.input.knob_c=p.c;
+    hit.offset=expression.Apply(recipe,hit.input,note,velocity);
     Allocate(hit).Schedule(hit, ++sequence_);
   }
 

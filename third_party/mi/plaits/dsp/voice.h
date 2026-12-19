@@ -187,7 +187,7 @@ class Voice {
       const Modulations& modulations,
       Frame* frames,
       size_t size,
-      bool render_aux = true);
+      bool render_aux = true, float exciter = 0.0f);
   inline int active_engine() const { return previous_engine_index_; }
 
   // Macro Osc port: read-only LPG state, so the host can sleep a voice once its
@@ -222,7 +222,7 @@ class Voice {
       float minimum_value,
       float maximum_value) {
     float value = base_value;
-    modulation_amount *= std::max(fabsf(modulation_amount) - 0.05f, 0.05f);
+    modulation_amount *= std::max(__builtin_fabsf(modulation_amount) - 0.05f, 0.05f);
     modulation_amount *= 1.05f;
     
     float modulation = use_external_modulation

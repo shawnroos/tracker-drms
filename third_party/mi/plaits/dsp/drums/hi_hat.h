@@ -54,7 +54,7 @@ class SquareNoise {
     std::fill(&phase_[0], &phase_[6], 0);
   }
     
-  void Render(float f0, float* temp_1, float* temp_2, float* out, size_t size) {
+  void Render(float f0, float* temp_1, float* temp_2, float* out, size_t size, float metal = 0.0f) {
     const float ratios[6] = {
         // Nominal f0: 414 Hz
         1.0f, 1.304f, 1.466f, 1.787f, 1.932f, 2.536f
@@ -63,7 +63,8 @@ class SquareNoise {
     uint32_t increment[6];
     uint32_t phase[6];
     for (int i = 0; i < 6; ++i) {
-      float f = f0 * ratios[i];
+      // Keep the first oscillator anchored and fan out the other five.
+      float f = f0 * (ratios[i] + (ratios[i] - 1.0f) * metal * 0.58f);
       if (f >= 0.499f) f = 0.499f;
       increment[i] = static_cast<uint32_t>(f * 4294967296.0f);
       phase[i] = phase_[i];
@@ -108,14 +109,14 @@ class RingModNoise {
     }
   }
   
-  void Render(float f0, float* temp_1, float* temp_2, float* out, size_t size) {
+  void Render(float f0, float* temp_1, float* temp_2, float* out, size_t size, float metal = 0.0f) {
     const float ratio = f0 / (0.01f + f0);
     const float f1a = 200.0f / kSampleRate * ratio;
     const float f1b = 7530.0f / kSampleRate * ratio;
     const float f2a = 510.0f / kSampleRate * ratio;
-    const float f2b = 8075.0f / kSampleRate * ratio;
+    const float f2b = 8075.0f / kSampleRate * ratio * (1.0f - 0.31f * metal);
     const float f3a = 730.0f / kSampleRate * ratio;
-    const float f3b = 10500.0f / kSampleRate * ratio;
+    const float f3b = 10500.0f / kSampleRate * ratio * (1.0f + 0.42f * metal);
     const float f[3][2] = { { f1a, f1b }, { f2a, f2b }, { f3a, f3b } };
     
     std::fill(&out[0], &out[size], 0.0f);
@@ -192,7 +193,7 @@ class HiHat {
       float* temp_1,
       float* temp_2,
       float* out,
-      size_t size) {
+      size_t size, float metal = 0.0f) {
     const float envelope_decay = 1.0f - 0.003f * stmlib::SemitonesToRatio(
         -decay * 84.0f);
     const float cut_decay = 1.0f - 0.0025f * stmlib::SemitonesToRatio(
@@ -203,7 +204,7 @@ class HiHat {
     }
 
     // Render the metallic noise.
-    metallic_noise_.Render(2.0f * f0, temp_1, temp_2, out, size);
+    metallic_noise_.Render(2.0f * f0, temp_1, temp_2, out, size, metal);
 
     // Apply BPF on the metallic noise.
     float cutoff = 150.0f / kSampleRate * stmlib::SemitonesToRatio(
@@ -219,6 +220,8 @@ class HiHat {
     // trigger oscillators.
     noisiness *= noisiness;
     float noise_f = f0 * (16.0f + 16.0f * (1.0f - noisiness));
+    // Vary the grain of the clocked component too, even at full Noise.
+    noise_f *= 1.0f + 0.72f * metal;
     CONSTRAIN(noise_f, 0.0f, 0.5f);
     
     for (size_t i = 0; i < size; ++i) {
@@ -240,7 +243,9 @@ class HiHat {
       envelope_ *= envelope_ > 0.5f || !two_stage_envelope
           ? envelope_decay
           : cut_decay;
-      out[i] = vca(out[i], sustain ? sustain_gain.Next() : envelope_);
+      // Transfer energy between stick and wash, not the decay rate.
+      const float contour = 1.0f + 0.42f * metal * (1.0f - envelope_);
+      out[i] = vca(out[i], sustain ? sustain_gain.Next() : envelope_ * contour);
     }
     
     hpf_.set_f_q<stmlib::FREQUENCY_ACCURATE>(cutoff, 0.5f);

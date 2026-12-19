@@ -41,6 +41,7 @@ PREVIEWS = (
     'Night Bus', 'Courtyard', 'Bamboo Club', 'Palm Wine', 'Tin Roof', 'Procession',
     'Foundry', 'Switchyard', 'Junk Drawer', 'Clock Shop', 'Blacksmith', 'Pressure Hull',
     'Save Point', 'Dial Up', 'Moon Pool', 'Snow Globe', 'Ghost Choir', 'Solar Flare',
+    'Dead Room', 'Loose Change', 'Palm Reader', 'Night Ferry', 'Glass House', 'Tin Spring',
 )
 
 

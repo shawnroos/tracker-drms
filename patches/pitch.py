@@ -47,6 +47,19 @@ DROPS = {
     'Meteor': (12, 89), 'Blip': (4, 9), 'Rust': (6, 63), 'Glitch': (9, 13),
     'Gravel': (4, 28), 'Ice Sheet': (2, 67), 'Yah': (3, 36),
     'Huh': (4, 24), 'Eep': (2, 16), 'Oh': (1.5, 56),
+
+    # New skins need less pitch movement than the electronic kick.
+    'Felt Kick': (7, 16), 'Suitcase': (4, 11), 'Big Skin': (9, 22),
+    'Tea Towel': (2, 7), 'Piccolo': (3, 4), 'Field Drum': (2.5, 10),
+    'Concert Tom': (5, 34), 'Rotary Tom': (6, 23), 'Heel Toe': (2, 8), 'Clay Pot': (3, 18),
+    'Seed Pod': (1, 4), 'Sand Tube': (1, 3), 'Pebbles': (2, 8), 'Jingle Hat': (1, 5),
+    'Anklets': (1, 6), 'Coin Hat': (2, 3), 'Zip Tie': (3, 26), 'Wash Board': (4, 41),
+    'Bell & Bow': (1, 4), 'Dry Dome': (1.5, 4), 'Rivet Crash': (1, 9), 'Chain Splash': (2, 6),
+    'Bowed Glass': (.5, 18), 'Wine Stem': (.5, 7), 'Cencerro': (2, 6), 'Spring Drop': (11, 57),
+    'Finger Snap': (2, 5), 'Knuckle': (3, 7), 'Stick Tip': (1, 3), 'Hoop Knock': (3, 6),
+    'Latch': (2, 3), 'Tss Kah': (3, 10), 'Chiff': (2, 12), 'Bubble': (7, 14),
+    'Palm Bass': (2, 14), 'Gut String': (1.5, 9), 'Music Box': (.5, 5), 'Spring Wire': (4, 21),
+    'Dub Chord': (.5, 8), 'Sun Porch': (.5, 6), 'Suspended': (1, 7), 'Cold Steps': (1.5, 10),
 }
 
 # Keep timekeepers and exposed melodies steady. The desk still offers
@@ -57,6 +70,9 @@ STEADY = {
     'Egg', 'Seeds', 'Rice', 'Cabasa', 'Clave', 'Agogo', 'Temple Bell',
     'Glass Bowl', 'Door Chime', 'Gamelan', 'Thumb Piano', 'Organ Cut',
     'Brass Stab', 'Funk Hit', 'Ice Sheet', 'Needle',
+    'Seed Pod', 'Sand Tube', 'Jingle Hat', 'Anklets', 'Bell & Bow', 'Dry Dome',
+    'Rivet Crash', 'Bowed Glass', 'Wine Stem', 'Stick Tip', 'Palm Bass', 'Gut String',
+    'Music Box', 'Dub Chord', 'Sun Porch', 'Suspended', 'Cold Steps',
 }
 
 # Different roles for the same instrument in specific grooves.

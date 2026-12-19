@@ -60,7 +60,7 @@ void ModalVoice::Render(
     float* temp,
     float* out,
     float* aux,
-    size_t size) {
+    size_t size, float mallet) {
   const float density = brightness * brightness;
   
   brightness += 0.25f * accent * (1.0f - brightness);
@@ -71,7 +71,7 @@ void ModalVoice::Render(
   const float cutoff = min(
       f * SemitonesToRatio((brightness * (2.0f - brightness) - 0.5f) * range),
       0.499f);
-  const float q = sustain ? 0.7f : 1.5f;
+  const float q = sustain ? 0.7f : 1.5f + 1.05f * mallet;
   
   // Synthesize excitation signal.
   if (sustain) {
@@ -90,8 +90,8 @@ void ModalVoice::Render(
   const float one = 1.0f;
   excitation_filter_.Process<FILTER_MODE_LOW_PASS, false>(
       &cutoff, &q, &one, temp, temp, size);
-  for (size_t i = 0; i < size; ++i) {
-    aux[i] += temp[i];
+  if (aux) {
+    for (size_t i = 0; i < size; ++i) aux[i] += temp[i];
   }
   
   resonator_.Process(f0, structure, brightness, damping, temp, out, size);

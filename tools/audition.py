@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from catalogue import Renderer, TYPES, features, rows
+from compare_character import build as build_comparison
 from make_patches import BUILD, KITS, ROOT, SHOWCASE
 from pitch import DROPS, kit_drop
 
@@ -35,9 +36,9 @@ def slot_label(kit, number, sound):
 
 def verify(folder):
     page=(folder/'index.html').read_text()
-    assert page.count('<article ')==100+len(KITS)
-    assert len(KITS)==32
-    expected=[f'{i}-{tag}.wav' for i in range(100) for tag in ('hit','a','b','decay','tune','drop')]
+    assert page.count('<article ')==142+len(KITS)
+    assert len(KITS)==38
+    expected=[f'{i}-{tag}.wav' for i in range(142) for tag in ('hit','a','b','c','decay','tune','drop')]
     for file in expected+[name+'.wav' for name in KITS]:
         assert f'data-wav="{file}"' in page, file
         with wave.open(str(folder/file),'rb') as wav:
@@ -51,6 +52,7 @@ def main():
     OUT.mkdir(parents=True,exist_ok=True)
     data=rows()
     demos=[]
+    models=['Membrane','Particles','Metal','Contact','String','Chord']
     previous=None
     for name,(deck,_) in KITS.items():
         family,description,bpm,_=SHOWCASE[name]
@@ -61,27 +63,30 @@ def main():
             previous=family
         shutil.copyfile(BUILD/(name+'.wav'),OUT/(name+'.wav'))
         slots=' · '.join(slot_label(name,i,sound) for i,sound in enumerate(deck or [r[0] for r in data[:9]],1))
-        demos.append(f'<article class="kit" data-name="Kit: {name}">'
+        new_kit=family=='DRMS instruments'
+        demos.append(f'<article class="kit" data-new="{int(new_kit)}" data-name="Kit: {name}">'
                      f'<button class="hit" data-wav="{name}.wav">{name}</button>'
                      f'<span>{bpm} BPM</span><details><summary>{escape(description)}</summary>'
                      f'<p>{escape(slots)}</p></details>'
                      f'<button class="pick" aria-pressed="false" aria-label="Shortlist {name} kit">☆</button></article>')
     demos.append('</section>')
     sections=[]
-    assert len(data)==100
+    assert len(data)==142
     with Renderer() as r:
         for kind_id,kind in enumerate(TYPES):
             shutil.copyfile(ROOT/'assets/icons'/(kind+'.svg'),OUT/(kind+'.svg'))
             sections.append(f'<section><h2><img src="{kind}.svg" alt="">{kind.replace("-"," ")}</h2>')
-            for i,(name,k,a,b,_) in enumerate(data):
+            for i,(name,k,a,b,model,c) in enumerate(data):
                 if int(k)!=kind_id:
                     continue
+                family=models[int(model[2:])] if model.startswith('3:') else ''
+                source=f'{family} · ' if family else ''
                 title=escape(name)
                 x=r.hit(i)
                 length,centroid=np.exp(features(x)[:2])
                 save(OUT/f'{i}-hit.wav',[x])
                 controls=[]
-                for key,label in [('a',a),('b',b),('decay','Decay'),('tune','Tune')]:
+                for key,label in [('a',a),('b',b),('c',c),('decay','Decay'),('tune','Tune')]:
                     hits=[r.hit(i,**{key:v}) for v in np.linspace(-1 if key=='tune' else 0,1,5)]
                     save(OUT/f'{i}-{key}.wav',hits)
                     controls.append(f'<button data-wav="{i}-{key}.wav" aria-label="{title}: sweep {label}">{label}</button>')
@@ -90,14 +95,15 @@ def main():
                 save(OUT/f'{i}-drop.wav',[x,bent,x,bent])
                 label=f'{title}: Drop off, then +{depth:g} st / {ms} ms'
                 controls.append(f'<button data-wav="{i}-drop.wav" aria-label="{label}" title="{label}">Drop</button>')
-                sections.append(f'<article data-id="{i}" data-name="{title}"><button class="hit" data-wav="{i}-hit.wav"><small>{i+1:02}</small> {title}</button>'
-                                f'<span>{length/44.1:.0f} ms · {(centroid-1)*44.1/2048:.1f} kHz</span>'
+                sections.append(f'<article data-id="{i}" data-new="{int(bool(family))}" data-name="{title}"><button class="hit" data-wav="{i}-hit.wav"><small>{i+1:02}</small> {title}</button>'
+                                f'<span>{source}{length/44.1:.0f} ms · {(centroid-1)*44.1/2048:.1f} kHz</span>'
                                 f'<div>{"".join(controls)}</div><button class="pick" aria-pressed="false" aria-label="Shortlist {title}">☆</button></article>')
             sections.append('</section>')
     template=Path(__file__).with_name('audition.html').read_text()
     (OUT/'index.html').write_text(template.replace('<!--kits-->',''.join(demos)).replace('<!--list-->',''.join(sections)))
+    build_comparison(OUT/'compare')
     verify(OUT)
-    print(600+len(KITS),'audio clips verified:',OUT/'index.html')
+    print(7*len(data)+len(KITS),'audio clips verified:',OUT/'index.html')
 
 
 if __name__=='__main__':

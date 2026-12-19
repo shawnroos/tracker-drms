@@ -93,7 +93,7 @@ void Voice::Render(
     const Modulations& modulations,
     Frame* frames,
     size_t size,
-    bool render_aux) {
+    bool render_aux, float exciter) {
   // Trigger, LPG, internal envelope.
       
   // DRMS supplies pitch and gate together. Read this block's trigger.
@@ -140,6 +140,8 @@ void Voice::Render(
     reload_user_data_ = false;
   }
   EngineParameters p;
+  p.exciter = exciter;
+  p.render_aux = render_aux;
 
   bool rising_edge = trigger_state_ && !previous_trigger_state;
   float note = (modulations.note + previous_note_) * 0.5f;
@@ -158,7 +160,7 @@ void Voice::Render(
 
   decay_envelope_.Process(short_decay * 2.0f);
 
-  float compressed_level = 1.3f * modulations.level / (0.3f + fabsf(modulations.level));
+  float compressed_level = 1.3f * modulations.level / (0.3f + __builtin_fabsf(modulations.level));
   CONSTRAIN(compressed_level, 0.0f, 1.0f);
   p.accent = modulations.level_patched ? compressed_level : 0.8f;
 

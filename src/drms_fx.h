@@ -107,9 +107,15 @@ struct Mixer {
   std::array<Channel,9> channels{};
   Compressor comp;
   bool fresh=true;
-  float volume=0,squash=0;
+  float volume=0,squash=0,saturation=0;
   void Render(const SlotBlock& in,const std::array<Slot,9>& slots,float drive,
-              float compression,float level,Stereo& out) {
+              float compression,float level,Stereo& out,float saturate=0) {
+    saturation=Blend(saturation,saturate,fresh?1.f:.053f);
+    if(std::fabs(saturation-saturate)<1e-5f) saturation=saturate;
+    // Soft knee on the complete stereo mix. Keep a 0.19 input at unity
+    // as the knee comes down, rather than making the loudest hit louder.
+    const float knee=4*saturation*saturation;
+    const float trim=1+.19f*knee;
     volume=Blend(volume,level,fresh?1.f:.053f);
     squash=Blend(squash,compression,fresh?1.f:.053f);
     if(std::fabs(squash-compression)<1e-5f) squash=compression;
@@ -157,6 +163,10 @@ struct Mixer {
         dryL+=comp.Wet(wetL);
         dryR+=comp.Wet(wetR);
       }
+      if(knee) {
+        dryL=trim*dryL/(1+knee*std::fabs(dryL));
+        dryR=trim*dryR/(1+knee*std::fabs(dryR));
+      }
       out[0][i]=volume*dryL;
       out[1][i]=volume*dryR;
     }
@@ -166,14 +176,14 @@ struct Mixer {
 struct Instrument {
   Kit kit;
   Mixer mixer;
-  float drive=0,squash=0,volume=.5f;
+  float drive=0,squash=0,volume=.5f,saturate=0;
   bool Active() const { return kit.Active() || !mixer.fresh; }
   void Reset() { kit.Reset(); mixer={}; }
   void Render(Stereo& out) {
     if(!Active()) { out={}; return; }
     SlotBlock in;
     kit.RenderSlots(in);
-    mixer.Render(in,kit.slots,drive,squash,volume,out);
+    mixer.Render(in,kit.slots,drive,squash,volume,out,saturate);
     if(!kit.Active() && mixer.comp.reduction==1) {
       for(const auto& c:mixer.channels)
         if(std::fabs(c.low)+std::fabs(c.band)>1e-6f) return;

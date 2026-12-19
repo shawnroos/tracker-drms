@@ -52,7 +52,7 @@ void ModalEngine::Render(
     size_t size,
     bool* already_enveloped) {
   fill(&out[0], &out[size], 0.0f);
-  fill(&aux[0], &aux[size], 0.0f);
+  if (parameters.render_aux) fill(&aux[0], &aux[size], 0.0f);
   
   ONE_POLE(harmonics_lp_, parameters.harmonics, 0.01f);
   
@@ -66,8 +66,8 @@ void ModalEngine::Render(
       parameters.morph,
       temp_buffer_,
       out,
-      aux,
-      size);
+      parameters.render_aux ? aux : nullptr,
+      size, parameters.exciter);
 }
 
 }  // namespace plaits

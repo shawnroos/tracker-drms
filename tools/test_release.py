@@ -13,7 +13,7 @@ VERSION = (ROOT/'VERSION').read_text().strip()
 NAME = f'DRMS-{VERSION}.zip'
 SYNTH = 'System/Synths/DRMS.psyn'
 PATCHES = 'System/Synths/Patches/DRMS/'
-EXPECTED_KITS = 32
+EXPECTED_KITS = 38
 
 
 def validate(path):
@@ -70,7 +70,7 @@ def test(path):
         m.apply_defaults([voice])
         m.note_on(voice,60,127)
         left,_=m.render(voice)
-        assert max(map(abs,left))>.001 and len(m.metadata['params'])==131
+        assert max(map(abs,left))>.001 and len(m.metadata['params'])==145
         m.destroy_voice(voice)
         assert not m.violations and not m.forbidden_calls
 

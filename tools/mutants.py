@@ -31,7 +31,27 @@ CHANGES = {
         ('const HitData next = pending;', 'HitData next = pending; next.input.pitch_decay_ms = 1;', 'queued pitch latched'),
         ('pending = hit;', 'pending = {};','queued hit retains strike parameters'),
         ('p.sound,0,int', '0,0,int', 'selected recipe after retrigger'),
+        ('expression.Apply(recipe,hit.input,note,velocity)', 'KnobOffsets{}','Touch response'),
+        ('engine.SetKnobs(current.offset.A(a),current.offset.B(b),c);', '', 'live knobs under expression'),
+        ('hit.input.knob_c=p.c;', '', 'third knob at strike'),
+        ('c != settings.c', 'false', 'third knob live'),
         ('dst[i] += x;', 'dst[i] += 0;', 'same-step hits retained'),
+    ],
+    'random': [
+        ('Pick<T::kKick>(rng)', 'Pick<T::kHat>(rng)', 'missing kick on C5'),
+        ('Pick<T::kSnare>(rng)', 'Pick<T::kClap>(rng)', 'missing snare on D5'),
+        ('psyn::Rng rng(seed)', 'psyn::Rng rng(1)', 'kick/snare pair coverage'),
+        ('write(pitch,1+depth/12)', 'write(pitch,1)', 'missing anchor pitch drop'),
+        ('params::table[params::previewId].initial', '2', 'Preview intercepts C5'),
+    ],
+    'original': [
+        ('wires=b*(.4f+.6f*b)', 'wires=0', 'wire buzz survives damping'),
+        ('progress*(1+9*b)', 'progress', 'Throw separates collisions'),
+        ('.49f-.37f*a', '.49f', 'ride dome'),
+        ('if (local>=gap && !bounced_)', 'if (false)', 'second latch contact'),
+        ('(1-b)*(1-b)*1800/k', '1800.f/k', 'palm damping'),
+        ('strum<0 ? top-i : i', 'i', 'strum direction'),
+        ('2.244924f', '2.f', 'ninth opens'),
     ],
     'fx': [
         ('filter<.5f?lp:hp','hp','low pass'),
@@ -46,6 +66,8 @@ CHANGES = {
         ('move(send,slot.squash)', 'move(send,1)', 'dry kick unchanged'),
         ('panL=slot.pan==1 ? 0', 'panL=slot.pan==1 ? 1','pan isolation'),
         ('volume*dryL','dryL','master volume'),
+        ('if(knee)', 'if(false)', 'rounded bus peaks'),
+        ('trim=1+.19f*knee', 'trim=1', 'quiet detail'),
         ('strength=x*(2-x);','strength=0;', 'gain reduction'),
         ('wetBus[1][i]+=x*wetR;', 'wetBus[1][i]+=0;', 'parallel send'),
         ('send ? wetBus : out', 'out', 'kick ducks wet hat'),
@@ -60,6 +82,7 @@ def run(directory, suite, source):
     command=[os.getenv('HOST_CXX','clang++'),'-std=c++20','-O0',
              '-fsanitize=address,undefined','-DTEST','-DPLAITS_SAMPLE_RATE=44100.0f',
              '-DPLAITS_SAMPLE_RATE_IS_EXACT','-I',directory,'-I',ROOT/'src',
+             '-I',ROOT/'build','-isystem',ROOT/'third_party/tracker-ce/synth-plugin-sdk/include',
              '-isystem',ROOT/'third_party/mi',ROOT/f'host/test_{suite}.cpp',
              *sorted((HOST/'mi').rglob('*.o')),'-o',exe]
     subprocess.run(command,check=True)
@@ -89,13 +112,18 @@ def main():
     params=machine.metadata['params']
     if compare(params):
         raise RuntimeError('baseline metadata mismatch')
-    for index,key,value in [(0,'max',98),(9,'default',4),(90,'name','Scale'),(111,'min',1)]:
+    changes = [(0,'max',98),(9,'default',4),(90,'name','Scale'),(111,'min',1),
+               (131,'default',2),(132,'default',1),(133,'min',0),
+               (134,'default',1),(135,'default',1),
+               (80,'invalidates_metadata',False),(1,'name','Knob A'),(12,'name','Click'),
+               (136,'name','Knob C'),(136,'min',0),(144,'default',.5)]
+    for index,key,value in changes:
         broken=copy.deepcopy(params)
         broken[index][key]=value
         if len(compare(broken))!=1:
             raise RuntimeError(f'metadata mutant survived: {index} {key}')
         caught+=1
-    print(f'Caught {caught} mutations ({caught-4} compiled, 4 metadata)')
+    print(f'Caught {caught} mutations ({caught-len(changes)} compiled, {len(changes)} metadata)')
 
 
 if __name__=='__main__':

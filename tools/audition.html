@@ -2,7 +2,9 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DRMS / Listening desk</title>
 <style>
-*{box-sizing:border-box}body{margin:auto;padding:32px 5vw 100px;max-width:1160px;background:#f4f2eb;color:#1b1c1a;font:16px system-ui}
+*{box-sizing:border-box}body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-rows:minmax(0,1fr) auto;background:#f4f2eb;color:#1b1c1a;font:16px system-ui}
+.desk{overflow:auto;scroll-padding:120px 0 12px}
+.library{margin:auto;padding:32px 5vw 24px;max-width:1160px}
 header,nav,footer,h2,article,article div{display:flex;align-items:center;gap:8px}
 header{justify-content:space-between;border-top:6px solid;padding:26px 0;flex-wrap:wrap}
 h1{font:950 clamp(62px,9vw,112px)/.86 system-ui;letter-spacing:-.095em;margin:0 0 14px -.05em}
@@ -15,34 +17,35 @@ button.playing,button[aria-pressed=true]{background:#ff652e;border-color:#ff652e
 nav.tools{position:sticky;top:0;z-index:1;background:#f4f2eb;padding:12px 0;border-block:1px solid}input{flex:1;min-width:145px}
 h2{font-size:17px;margin:32px 0 8px}img{width:38px;height:38px;margin-right:5px}article{border-top:1px solid #cbc9bf;padding:9px 0}
 .hit{flex:1;text-align:left;border-color:transparent;font-size:17px}small{padding-right:8px}small,span{color:#585850}
-.playing small{color:inherit}article div{width:53%}article div button{flex:1;font-size:14px;padding:6px}
+.playing small{color:inherit}article div{width:59%}article:not(.kit) span{max-width:150px}article div button{flex:1;font-size:14px;padding:6px}
 @media(max-width:1060px){article div button[data-wav]:before{display:none}}
 @media(max-width:600px){footer progress{display:none}footer output{font-size:12px}article div button{min-width:0;overflow-wrap:anywhere}}
-.pick{font-size:22px;padding:2px 10px;border:none}footer{background:#1b1c1a;color:white;position:fixed;bottom:0;left:0;right:0;padding:10px 5vw;justify-content:space-between}
+.pick{font-size:22px;padding:2px 10px;border:none}footer{background:#1b1c1a;color:white;padding:10px 5vw;justify-content:space-between}
 footer button:hover{color:black}output{flex:1}progress{width:32%;accent-color:#ff652e}[hidden]{display:none!important}
 @media(max-width:920px){article{flex-wrap:wrap}article div{order:4;width:100%}.hit{padding:6px 0}nav.tools button{font-size:14px}article span{font-size:11px}}
-@media(max-width:520px){body{padding-top:15px}nav.tools input{flex-basis:100%}nav{gap:5px}nav strong{width:100%}article div{gap:3px}article div button{font-size:13px;padding:4px 2px}article div button[data-wav]:before{display:none}article span{max-width:70px}.hit{font-size:15px}}
+@media(max-width:520px){.library{padding-top:15px}nav.tools input{flex-basis:100%}nav{gap:5px}nav strong{width:100%}article div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}article div button{font-size:13px;padding:4px 2px}article div button[data-wav]:before{display:none}article:not(.kit) span{max-width:88px}.hit{font-size:15px}}
 .bank{margin:0 0 12px}.bank button{font-size:17px;padding:10px 20px}
+@media(max-width:550px){.bank button{font-size:14px;padding:8px}}
 .kit details{width:55%;font-size:15px}.kit summary{cursor:pointer;padding:10px 0}
 .kit p{color:#54554d;font-size:14px;padding:0 0 10px 16px}
 @media(max-width:760px){.kit details{width:100%;order:4}.kit summary{padding:0}.kit p{padding-top:8px}}
-html{scroll-padding:120px 0 90px}
 @media(min-width:761px) and (max-height:700px){
-  body{padding-top:12px}header{padding:12px 0}h1{font-size:64px}
+  .library{padding-top:12px}header{padding:12px 0}h1{font-size:64px}
   nav.tools{margin-bottom:12px}h2{margin-top:12px}
 }
 </style>
-<header><div><h1>DRMS</h1><strong>Listening desk / 100 sounds</strong></div>
-<p>Play a name to listen. Star your picks in either view, then save the combined shortlist.</p></header>
-<nav class="bank" aria-label="Library"><button id="kits" aria-pressed="true">32 kits</button><button id="sounds" aria-pressed="false">100 sounds</button></nav>
+<body><div class="desk"><div class="library">
+<header><div><h1>DRMS</h1><strong>Listening desk / 142 sounds</strong></div>
+<p>Play a name to listen. Star your picks and save a shortlist. <a style="color:inherit" href="compare/index.html">Compare the third knob →</a></p></header>
+<nav class="bank" aria-label="Library"><button id="kits" aria-pressed="true">38 kits</button><button id="sounds" aria-pressed="false">142 sounds</button><button id="newOnly" aria-pressed="false">New only</button></nav>
 <p id="directions">Play a kit name to hear its groove. Expand the description for the nine slots and their pitch drops. The tempo and groove are for preview only.</p>
 <nav class="tools" aria-label="Browse sounds"><input type="search" aria-label="Find sounds" placeholder="Find a sound or family"><button id="stars" aria-pressed="false">★ Shortlist</button><button id="save">Save list</button><output id="count"></output></nav>
-<main><div id="kitbank"><!--kits--></div><div id="soundbank" hidden><!--list--></div></main>
+<main><div id="kitbank"><!--kits--></div><div id="soundbank" hidden><!--list--></div></main></div></div>
 <footer><output id="status" aria-live="polite">Ready</output><progress value="0" max="1" aria-label="Playback"></progress><button id="stop">Stop · Esc</button></footer>
 <script>
 const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
 const audio=new Audio(),meter=$('progress'),statusLine=$('#status'),search=$('input'),stars=$('#stars');
-let active,only=false,chosen=new Set();
+let active,fresh=location.hash==="#new",only=false,chosen=new Set();
 try{chosen=new Set(JSON.parse(localStorage.getItem('drms-shortlist')||'[]'))}catch{}
 function stop(){audio.pause();active?.classList.remove('playing');active=null;meter.value=0;statusLine.textContent='Ready'}
 function filter(){
@@ -52,7 +55,10 @@ function filter(){
     for(const row of section.querySelectorAll('article')){
       const selected=chosen.has(row.dataset.name);
       row.querySelector('.pick').setAttribute('aria-pressed',selected);
-      row.hidden=(only&&!selected)||!(section.querySelector('h2').textContent+' '+row.dataset.name+' '+(row.querySelector('details')?.textContent||'')).toLowerCase().includes(search.value.trim().toLowerCase());
+      const fields=[section.querySelector('h2').textContent,row.dataset.name,
+                    row.querySelector('span').textContent,row.querySelector('details')?.textContent];
+      row.hidden=(fresh&&row.dataset.new!=="1")||(only&&!selected)||
+                 !fields.join(' ').toLowerCase().includes(search.value.trim().toLowerCase());
       if(!row.hidden){visible=true;n++}
     }
     section.hidden=!visible;
@@ -90,9 +96,12 @@ function bank(kits){
   search.setAttribute('aria-label',search.placeholder);
   filter();
 }
+const newOnly=$('#newOnly');
+newOnly.setAttribute('aria-pressed',fresh);
+newOnly.onclick=()=>{stop();fresh=!fresh;newOnly.setAttribute('aria-pressed',fresh);filter()};
 $('#kits').onclick=()=>bank(true);
 $('#sounds').onclick=()=>bank(false);
 search.oninput=filter;stars.onclick=()=>{only=!only;stars.setAttribute('aria-pressed',only);filter()};
 $('#save').onclick=()=>{const a=document.createElement('a');a.download='DRMS-shortlist.txt';a.href=URL.createObjectURL(new Blob([[...chosen].join('\n')],{type:'text/plain'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 bank(true);
-</script></html>
+</script></body></html>

@@ -1,9 +1,13 @@
 """Sanity checks for the bank and its audition arrangements."""
 from itertools import combinations
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 from catalogue import Renderer, rows
-from make_patches import KITS
+from drms_params import PATCH_KEYS, page_ids
+from make_patches import BUILD, KITS, decode, encode, load
+from psyn_emu import Machine, firmware_params
 from pitch import ACCENTS, DROPS, STEADY, kit_drop, pitch_settings
 
 
@@ -28,12 +32,158 @@ def check_pitch(catalogue, decks):
     print(f'{len(DROPS)} pitch suggestions, {sum(counts)} bent slots in {len(counts)} kits')
 
 
+def check_editor(data):
+    """CE rebuilds metadata on a Sound write and rereads rows on section entry."""
+    m=Machine(str(BUILD/'DRMS.psyn'))
+    initial=m.create_metadata(0)  # loader can prime without a patch
+    voice=m.create_voice(0)
+    m.apply_defaults([voice])
+    triggers={i for i,p in initial['params'].items() if p['invalidates_metadata']}
+    assert triggers==set(range(0,90,10)), f'wrong editor refresh triggers: {triggers}'
+    live=m.arena.used()
+
+    def select(pid,sound):
+        m.patch_values[pid]=sound
+        if pid in triggers:
+            m.audio_context=True  # including randomization under the interrupt guard
+            try:
+                m.create_metadata()
+            finally:
+                m.audio_context=False
+        m.set_param([voice],pid,sound)
+        assert m.arena.used()==live and not m.forbidden_calls and not m.violations
+        assert m.metadata['macros']==initial['macros'] and m.metadata['flat']==initial['flat']
+
+    def check_labels():
+        for slot in range(9):
+            sound=int(m.patch_values[10*slot])
+            ids=[pid for kind,pid in m.metadata['flat'][slot]['elements']]
+            assert ids==page_ids(slot)
+            labels=[m.metadata['params'][i]['name'] for i in ids[:3]]
+            assert labels==[*data[sound][2:4],data[sound][5]], (slot,sound,labels)
+            assert all(0<len(label)<=18 for label in labels)
+            assert len({m.metadata['params'][i]['name'] for i in ids})==len(ids)
+            assert [m.format_param(i,m.metadata['params'][i]['default']) for i in ids[:3]]==['50 %']*3
+
+    m.note_on(voice,60,114)
+    for sound in range(len(data)):
+        select(10*(sound%9),sound)
+        check_labels()
+        if sound==0:
+            assert any(m.render(voice)[0])
+    # Replay the nine invalidations from a single Randomize Patch batch.
+    before=m.patch_values.copy()
+    m.patch_sets.clear()
+    m.audio('randomize_patch',[m.host_patch,731])
+    rolled=m.patch_values.copy()
+    m.patch_values.update(before)
+    for pid,_,value,_ in m.patch_sets:
+        if pid in triggers:
+            select(pid,value)
+        else:
+            m.patch_values[pid]=value
+    assert m.patch_values==rolled
+    check_labels()
+    # Reopen a saved roll after switching to a different kit.
+    with TemporaryDirectory() as tmp:
+        path=Path(tmp)/'Kit.patch'
+        path.write_bytes(encode(m.metadata,{PATCH_KEYS[i]:x for i,x in rolled.items()}))
+        saved=decode(path,firmware_params(m.metadata))
+        m.apply_defaults([voice])
+        m.create_metadata()
+        check_labels()
+        load(m,voice,saved)
+        m.create_metadata()
+        check_labels()
+        assert np.allclose(saved[:-1],[rolled[i] for i in range(145)])
+    m.destroy_voice(voice)
+    print(f'Kit editor: {len(data)} label triples, random kit and reload, no plugin allocations on refresh')
+
+
+def check_random(data):
+    """Run the real ARM button callback, then save and replay a generated kit."""
+    from catalogue import TYPES
+    roles = ('kick','snare','hat','open-hat','clap vocal','conga cowbell shaker',
+             'ride cymbal texture','rim click zap','tom pluck bell stab')
+    m=Machine(str(BUILD/'DRMS.psyn'))
+    m.create_metadata()
+    voice=m.create_voice(0)
+    params=firmware_params(m.metadata)
+    m.apply_defaults([voice])
+    # Even a muted, heavily filtered source with the wrong chokes must be replaced.
+    for p in range(90):
+        m.patch_values[p]=params[p]['min']
+    m.patch_values.update({130:39, 91:.2, 94:.4, 132:.6, 134:1})
+    keep={p:m.patch_values[p] for p in (*range(90,112), *range(131,136))}
+
+    def roll(seed):
+        m.patch_sets.clear()
+        m.audio('randomize_patch',[m.host_patch,seed])
+        v=m.patch_values
+        assert v[130]==1 and all(v[p]==x for p,x in keep.items()), 'master or Preview'
+        sounds=[]
+        for slot,role in enumerate(roles):
+            p=slot*10
+            sound=int(v[p])
+            assert v[p]==sound and 0<=sound<len(data)
+            assert TYPES[int(data[sound][1])] in role.split(), (seed,slot,sound)
+            assert v[p+4]==0 and .45<=v[p+6]<=1 and v[p+8]==.5
+            assert v[p+9]=={2:4,3:3}.get(slot,0)
+            if slot<2:
+                assert v[p+7]==0 and v[p+6]>=.84 and abs(v[p+3])<=.13
+            sounds.append(sound)
+        assert len(set(sounds))==9 and v[83]==0
+        assert all(.75<=v[i]<=1.25 for i in range(136,145))
+        assert len({v[i] for i in range(136,145)})>1
+        return tuple(sounds)
+
+    def attack(values,key):
+        load(m,voice,values)
+        m.note_on(voice,key,114)
+        x=np.hstack([m.render(voice) for _ in range(32)])
+        assert np.isfinite(x).all() and .005<abs(x).max()<1
+        return x
+
+    def current():
+        return [m.patch_values[i] for i in range(len(params)-1)]+[1]
+
+    first=roll(1234)
+    snapshot=m.patch_values.copy()
+    decks=set()
+    heard=set()
+    for seed in (*range(256),0xffffffff):
+        deck=roll(seed)
+        decks.add(deck)
+        for sound,key in zip(deck[:2],(60,62)):
+            if sound not in heard:
+                attack(current(),key)
+                heard.add(sound)
+    assert heard=={i for i,row in enumerate(data) if TYPES[int(row[1])] in ('kick','snare')}
+    assert len(decks)==257 and set().union(*decks)==set(range(len(data)))
+    assert roll(1234)==first and m.patch_values==snapshot
+
+    # CE saves actual values, not a seed. Exercise the firmware nanopb decoder.
+    with TemporaryDirectory() as tmp:
+        path=Path(tmp)/'Keeper.patch'
+        path.write_bytes(encode(m.metadata,{PATCH_KEYS[i]:x for i,x in snapshot.items()}))
+        saved=decode(path,params)
+        assert np.allclose(saved[:-1],[snapshot[i] for i in range(len(params)-1)])
+        for key in (60,62):
+            assert np.array_equal(attack(current(),key),attack(saved,key))
+    m.destroy_voice(voice)
+    assert not m.violations and not m.forbidden_calls
+    print('257 distinct random kits, full catalogue coverage, kick/snare roles and saved attacks verified')
+
+
 def test():
-    assert len(KITS)==32, f'expected 32 kits, found {len(KITS)}'
+    assert len(KITS)==38, f'expected 38 kits, found {len(KITS)}'
     from kits import SHOWCASE, steps
-    catalogue=[r[0] for r in rows()]
+    data=rows()
+    check_editor(data)
+    check_random(data)
+    catalogue=[r[0] for r in data]
     assert set(SHOWCASE)==set(KITS)
-    assert len(set(k.lower() for k in KITS))==32
+    assert len(set(k.lower() for k in KITS))==38
     decks={}
     patterns=set()
     for name,(sounds,settings) in KITS.items():
@@ -49,7 +199,9 @@ def test():
         if name not in ('808','909','606','Metal','Texture'):
             assert len(settings)>=6 and groove not in patterns,name
             patterns.add(groove)
-    assert {sound for deck in decks.values() for sound in deck}==set(catalogue)
+    legacy = {s for kit,deck in decks.items() if SHOWCASE[kit][0]!='DRMS instruments' for s in deck}
+    originals = {s for kit,deck in decks.items() if SHOWCASE[kit][0]=='DRMS instruments' for s in deck}
+    assert legacy==set(catalogue[:100]) and originals==set(catalogue[100:])
     check_pitch(catalogue,decks)
     for a,b in combinations(decks,2):
         assert sum(x!=y for x,y in zip(decks[a],decks[b]))>=5,(a,b)

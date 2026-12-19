@@ -156,3 +156,34 @@ kit('Solar Flare','A sharp rave chord burns down into a falling zap.',144,
     '13 8 49 6 12 7 39 4 13 6 49 8 125 3 79 4',
     'Laser Kick|Nine Snare|Glass Hat|Crash|Bleachers|Meteor|Brass Stab|Glitch|Rave Stab',
     .81,.65,.42,{'Squash 1':.12,'Drive 1':.4,'6 Tune':.26,'7 Level':.62,'9 Knob B':.81})
+
+collection='DRMS instruments'
+kit('Dead Room','Felt beater, damp snare and a little space for a muted bass line.',94,
+    '139 3 7 39 23 8 46 3 139 5 36 19 23 8 4 6',
+    'Felt Kick|Tea Towel|Stick Tip|Jingle Hat|Finger Snap|Seed Pod|Bell & Bow|Hoop Knock|Palm Bass',
+    .14,.29,.49,{'Touch':.58,'Saturate':.24,'1 Level':1,'7 Level':.55,'9 Level':.68,'2 Knob A':.68})
+
+kit('Loose Change','Loose metal discs rattle between two dry mechanical taps.',112,
+    '13 8 36 9 24 3 16 38 137 6 4 19 23 5 8 39',
+    'Suitcase|Piccolo|Coin Hat|Anklets|Knuckle|Pebbles|Dry Dome|Latch|Rotary Tom',
+    .28,.38,.45,{'Touch':.46,'Saturate':.18,'Knob Mode':1,'4 Level':.75,'6 Knob B':.67,'7 Level':.56})
+
+kit('Palm Reader','A low pot and two open hand strokes under a scraped rhythm.',106,
+    '136 8 49 5 23 69 18 4 137 6 59 3 24 8 36 9',
+    'Big Skin|Field Drum|Sand Tube|Zip Tie|Heel Toe|Cencerro|Wash Board|Clay Pot|Gut String',
+    .1,.21,.51,{'Touch':.7,'Grip':-.13,'3 Level':.54,'6 Level':.56,'7 Knob B':.83,'9 Level':.62})
+
+kit('Night Ferry','Minor chords echo the offbeat, with a hiss and a spring on the turnaround.',78,
+    '13 5 49 6 23 8 39 4 13 6 49 3 25 8 37 6',
+    'Big Skin|Tea Towel|Stick Tip|Tss Kah|Chiff|Spring Drop|Rivet Crash|Bubble|Dub Chord',
+    .31,.45,.54,{'Saturate':.37,'Touch':.39,'6 Level':.5,'7 Level':.42,'9 Knob A':.84,'9 Knob B':.38})
+
+kit('Glass House','A high glass pair swells behind clipped major stabs and a music box.',122,
+    '13 6 49 3 25 8 37 4 13 5 49 8 23 6 17 4',
+    'Felt Kick|Piccolo|Seed Pod|Chain Splash|Sun Porch|Wine Stem|Bowed Glass|Finger Snap|Music Box',
+    .08,.26,.44,{'Grip':-.2,'Touch':.46,'4 Level':.52,'6 Level':.51,'7 Level':.58,'9 Level':.65})
+
+kit('Tin Spring','A concert tom and a stretched wire cut through bright suspended chords.',137,
+    '139 8 3 16 25 3 48 7 13 6 39 4 23 59 8 37',
+    'Suitcase|Field Drum|Coin Hat|Jingle Hat|Suspended|Concert Tom|Cold Steps|Hoop Knock|Spring Wire',
+    .32,.41,.46,{'Saturate':.25,'Knob Mode':1,'Touch':.55,'6 Knob A':.71,'7 Level':.59,'9 Level':.62})

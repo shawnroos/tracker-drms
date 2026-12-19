@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DRMS · Third knob</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f2eb;color:#1b1c1a;font:16px/1.5 system-ui}
+main{max-width:780px;margin:auto;padding:clamp(16px,5vw,52px) 5vw}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-top:6px solid;padding:16px 0 32px}a{color:inherit}strong{font-size:38px;font-weight:950;letter-spacing:-.08em}
+h1{font-size:clamp(48px,11vw,90px);line-height:1;margin:26px 0 10px;letter-spacing:-.06em}
+p{margin:8px 0 20px}small,output,.key{font:14px/1.5 ui-monospace,monospace}
+button,select{font:600 16px system-ui;color:inherit;background:transparent;border:1px solid #8c8b81;border-radius:5px;min-height:44px;padding:10px 14px;cursor:pointer}
+select{min-width:0;flex:1;max-width:100%}button:hover,select:hover{background:#dedcd2}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #1754bd;outline-offset:2px}
+#pads{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:18px 0}
+#pads button{padding:18px 0 12px;font-size:clamp(17px,4vw,25px);border-color:#595950}
+.key{display:block;margin-bottom:16px}#pads button:nth-child(3){box-shadow:inset 0 -5px #1b1c1a}
+#pads .playing,button[aria-pressed=true]{background:#ff692f;color:#171511;border-color:#1b1c1a}
+#all{background:#1b1c1a;color:#fff;padding-inline:22px}#all:hover{background:#44443c}
+footer{margin:22px 0;border-block:1px solid;padding:14px 0}output{display:block;min-height:24px}
+#guide{min-height:3em}#params{margin-top:12px;font-weight:600}button[aria-pressed=false]:hover{background:#dedcd2}
+@media(max-width:520px){header{padding-bottom:18px}button,select{padding-inline:9px;font-size:14px}#pads{gap:4px}#guide{min-height:4.5em}.row{gap:6px}}
+</style>
+<main>
+<header><strong>DRMS</strong><a href="../index.html">All 142 sounds ↗</a></header>
+<div class="row"><label for="sound">Sound</label><select id="sound"></select><button id="next">Next →</button></div>
+<h1></h1><p id="guide"></p>
+<div id="pads" role="group" aria-label="Play one setting"></div>
+<div class="row"><button id="all">▶ Play all five</button><button id="stop">Stop · Esc</button></div>
+<p><output aria-live="polite">Ready</output></p>
+<footer>
+<div class="row"><button id="pair" aria-pressed="false">Change A &amp; B</button><button id="mode" aria-pressed="false">Morph</button></div>
+<div id="params"></div>
+</footer>
+<p>50% is the original hit. Compare the five positions, then change the other two knobs and listen again.</p>
+<small>Keys 1–5 play individual hits. Dry audio, matched for energy over one second. The main gallery keeps the original levels.</small>
+</main>
+<script>
+const sounds=/*sounds*/;
+const $=s=>document.querySelector(s), sound=$('#sound'), player=new Audio();
+const pair=$('#pair'), mode=$('#mode'), statusLine=$('output');
+let current=-1, series=false, version=0;
+const enabled=b=>Number(b.getAttribute('aria-pressed')==='true');
+sounds.forEach(([name],i)=>sound.add(new Option(name,i)));
+const pads=Array.from({length:5},(_,i)=>{
+  const pad=document.createElement('button');
+  pad.innerHTML='<span class="key">'+(i+1)+'</span>'+i*25+'%';
+  pad.onclick=()=>play(i,false);
+  $('#pads').append(pad);
+  return pad;
+});
+function stop(){
+  ++version;
+  player.pause();
+  pads[current]?.classList.remove('playing');
+  current=-1;
+  series=false;
+  statusLine.textContent='Ready';
+}
+function update(){
+  stop();
+  const [,a,b,c,guide]=sounds[sound.value];
+  $('h1').textContent=c;
+  $('#guide').textContent=guide;
+  const [first,second]=enabled(pair)?[25,75]:[50,50];
+  $('#params').textContent=a+' '+first+'%  ·  '+b+' '+second+'%  ·  '+(enabled(mode)?'Morph':'Classic');
+  pads.forEach((p,i)=>p.setAttribute('aria-label','Play '+c+' at '+i*25+'%'));
+}
+function play(i,many){
+  stop();
+  current=i;
+  series=many;
+  const token=version;
+  pads[i].classList.add('playing');
+  player.src=[sound.value,enabled(mode),enabled(pair),i].join('-')+'.wav';
+  statusLine.textContent=sounds[sound.value][0]+' / '+$('h1').textContent+' '+i*25+'%';
+  player.play().catch(()=>{if(token===version){stop();statusLine.textContent='Could not play audio'}});
+}
+player.onended=()=>series&&current<4?play(current+1,true):stop();
+$('#all').onclick=()=>play(0,true);
+$('#stop').onclick=stop;
+sound.onchange=update;
+$('#next').onclick=()=>{sound.selectedIndex=(sound.selectedIndex+1)%sounds.length;update()};
+for(const b of [pair,mode]) b.onclick=()=>{b.setAttribute('aria-pressed',!enabled(b));update()};
+document.onkeyup=e=>{
+  if(e.key==='Escape')stop();
+  if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat&&e.target!==sound&&/^[1-5]$/.test(e.key))play(Number(e.key)-1,false);
+};
+update();
+</script>
+</html>

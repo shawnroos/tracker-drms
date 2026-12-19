@@ -73,13 +73,13 @@ class AnalogSnareDrum {
       float decay,
       float snappy,
       float* out,
-      size_t size) {
+      size_t size, float rattle = 0.0f) {
     const float decay_xt = decay * (1.0f + decay * (decay - 1.0f));
     const int kTriggerPulseDuration = 1.0e-3f * kSampleRate;
     const float kPulseDecayTime = 0.1e-3f * kSampleRate;
     const float q = 2000.0f * stmlib::SemitonesToRatio(decay_xt * 84.0f);
     const float noise_envelope_decay = 1.0f - 0.0017f * \
-        stmlib::SemitonesToRatio(-decay * (50.0f + snappy * 10.0f));
+        stmlib::SemitonesToRatio(-decay * (50.0f + snappy * 10.0f) - 25.0f * rattle);
     const float exciter_leak = snappy * (2.0f - snappy) * 0.1f;
     
     snappy = snappy * 1.1f - 0.05f;
@@ -125,7 +125,7 @@ class AnalogSnareDrum {
       }
     }
 
-    float f_noise = f0 * 16.0f;
+    float f_noise = f0 * (16.0f - 6.0f * rattle);
     CONSTRAIN(f_noise, 0.0f, 0.499f);
     noise_filter_.set_f_q<stmlib::FREQUENCY_FAST>(
         f_noise, 1.0f + f_noise * 1.5f);

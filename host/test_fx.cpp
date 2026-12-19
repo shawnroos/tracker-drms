@@ -109,6 +109,32 @@ int main() {
   Mixer half;
   half.Render(in,slots,0,0,.5f,h);
   CHECK(h[0][0]==.425f && h[1][0]==.01f,"master volume");
+  // Even two individually dry signals must share one nonlinear curve.
+  slots[2].pan=-1;
+  slots[2].squash=0;
+  in[2].fill(-.25f);
+  auto master=[&](float saturation,float level) {
+    Stereo result;
+    Mixer m;
+    m.Render(in,slots,0,0,level,result,saturation);
+    return result;
+  };
+  auto clean=master(0,1), warm=master(.5f,1), hot=master(1,1);
+  CHECK(clean[0][0]==.85f-.25f && clean[1][0]==.02f,"Saturate bypass");
+  CHECK(clean[0][0]>warm[0][0] && warm[0][0]>hot[0][0] && hot[0][0]>.2f,"rounded bus peaks");
+  CHECK(hot[1][0]>clean[1][0] && hot[1][0]<.04f,"quiet detail");
+  CHECK(master(1,.5f)[0][0]==hot[0][0]*.5f,"saturate before volume");
+  in[0].fill(.6f);
+  in[2].fill(0);
+  CHECK(std::abs(master(1,1)[0][0]-hot[0][0])<1e-6f,"saturate after sum");
+  in[0].fill(-.6f);
+  CHECK(std::abs(master(1,1)[0][0]+hot[0][0])<1e-6f,"symmetric saturation");
+  Mixer sweep;
+  sweep.Render(in,slots,0,0,1,a,0);
+  sweep.Render(in,slots,0,0,1,b,1);
+  CHECK(a[0][0]<b[0][0] && b[0][0]<-hot[0][0],"smooth saturation");
+  for(int i=0;i<300;i++) sweep.Render(in,slots,0,0,1,b,0);
+  CHECK(a==b,"saturate returns to exact bypass");
   auto instrument=std::make_unique<Instrument>();
   for(float squash:{0.f,1.f}) {
     instrument->squash=squash;

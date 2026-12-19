@@ -2,7 +2,8 @@
 #include "psyn/psyn_cpp_bridge.h"
 #include "PolySynth/sdk/SynthVoiceSDK.h"
 #include "drms_fx.h"
-#include "drms_params.h"
+#include "drms_random.h"
+#include "drms_editor.h"
 
 #ifndef PLAITS_SAMPLE_RATE_IS_EXACT
 #error "DRMS needs exact tuning"
@@ -12,6 +13,7 @@ static_assert(PLAITS_SAMPLE_RATE==44100.f);
 namespace polysynth {
 namespace params = drms::params;
 using params::Field;
+using drms::editor::Sound;
 enum class DrmsId : int { First=0, Last=params::count-1 };
 } // namespace polysynth
 
@@ -26,8 +28,6 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
   drms::Stereo fifo{};
   size_t cursor=drms::kBlockSamples;
   using Context=InstrumentVoiceContext;
-  using Layout=Patch::Metadata::EditorLayout;
-  using Param=Patch::Metadata::Param;
 
   static_assert(kAudioBufferSize == 128); // generated groove clock
   static constexpr int previewKey = 60;
@@ -50,9 +50,6 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
     if (++step == pattern.count) StopPreview();
   }
 
-  static int Sound(float x) {
-    return std::clamp(int(x+.5f),0,drms::kNumRecipes-1);
-  }
   static float Scale(float x) { return sdk::fastPow2(4*x-2); }
 
   template<size_t Id>
@@ -64,9 +61,15 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
         if (groove != GrooveIndex(value)) StopPreview();
         groove = GrooveIndex(value);
         break;
+      case Field::Strokes: instrument.kit.expression.strokes=value>=1.5f; break;
+      case Field::Touch: instrument.kit.expression.touch=value; break;
+      case Field::Grip: instrument.kit.expression.grip=value; break;
+      case Field::KnobMode: instrument.kit.expression.morph=value>=.5f; break;
+      case Field::Saturate: instrument.saturate=value; break;
       case Field::Sound: p.sound=Sound(value); break;
       case Field::KnobA: p.a=value; break;
       case Field::KnobB: p.b=value; break;
+      case Field::KnobC: p.c=params::ThirdAmount(value); break;
       case Field::Tune: p.tune=value; break;
       case Field::PitchEnv: p.pitch_env=params::Semitones(value); break;
       case Field::PitchDecay: p.pitch_decay_ms=value; break;
@@ -96,10 +99,15 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
     };
     switch (spec.field) {
       case Field::Preview: return GrooveIndex(x)<0 ? "Off" : drms::grooves[GrooveIndex(x)].name;
+      case Field::Strokes: return x>=1.5f ? "On" : "Off";
+      case Field::KnobMode: return x>=.5f ? "Morph" : "Classic";
+      case Field::Saturate:
+      case Field::Touch: return x==0 ? "Off" : fmt::format("{:.0f} %",x*100);
+      case Field::Grip: return x==0 ? "Neutral" :
+          fmt::format("{} {:.0f} %",x<0?"Tight":"Loose",std::fabs(x)*100);
       case Field::Scale: return fmt::format("{:.2f}x",Scale(x));
       case Field::Sound: return drms::kRecipes[Sound(x)].name;
-      case Field::KnobA: return fmt::format("{} {:.0f} %",recipe().knob_a.axis,x*100);
-      case Field::KnobB: return fmt::format("{} {:.0f} %",recipe().knob_b.axis,x*100);
+      case Field::KnobC: return fmt::format("{:.0f} %",params::ThirdAmount(x)*100);
       case Field::Tune: return fmt::format("{:.2f} st",drms::MapTune(recipe(),x));
       case Field::PitchEnv: return x<=1 ? "Off" : fmt::format("+{:.1f} st",params::Semitones(x));
       case Field::PitchDecay: return fmt::format("{:.1f} ms",x);
@@ -124,7 +132,9 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
       CustomSynthVoice::onMidiEvent(ctx,e);
       step = block = 0;
     } else if (down) {
-      instrument.kit.Hit(note.note,note.velocity);
+      // While preview owns C5, C#5 must remain the normal kick.
+      const int key=groove>=0 && note.note==61 ? previewKey : note.note;
+      instrument.kit.Hit(key,note.velocity);
     }
   }
   void onNoteOn(const Context&,note_t,float,bool) override {}
@@ -138,74 +148,43 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
       out[1][i]=fifo[1][cursor++];
     }
   }
-  static void randomizePatch(Patch& patch,uint32_t seed) {
-    psyn::Rng rng(seed);
-    for(int id=0; id<params::count; ++id) {
-      const auto field=params::table[id].field;
-      if(field==Field::KnobA || field==Field::KnobB)
-        patch.setParamValue(id,rng.range(0,1),Patch::ParamChangeSource::kPatchAssign);
-    }
-  }
-  static void createMetadata(const Patch&,Patch::Metadata& meta) {
-    if(paramHandlers.empty()) Handlers(std::make_index_sequence<params::count>{});
-    meta.params.resize(params::count);
-    Layout layout;
-    for(int s=0;s<=params::slots;s++) {
-      // Tracker CE derives the bitmap from case-sensitive words in the full
-      // section name. These are slot roles, not the currently selected recipe.
-      constexpr const char* roles[]={
-        "1 Kick","2 Snare","3 Closed Hihat","4 Open Hihat","5 Percussion Clap",
-        "6 Percussion Bell","7 Cymbal","8 Percussion Rim","9 Tom","Voice"
-      };
-      static_assert(std::size(roles)==params::slots+1);
-      const bool voice=s==params::slots;
-      Layout::EditorSection section{.name=roles[s],.shortName=voice?"Voice":fmt::format("Slot {}",s+1)};
-      const int start=s*params::stripSize;
-      const int end=voice ? params::pitchStart : start+params::stripSize;
-      auto add=[&](int id) {
-        auto& p=meta.params[id];
-        const auto& spec=params::table[id];
-        p.minValue=spec.low;
-        p.maxValue=spec.high;
-        p.isEnum=spec.IsEnum();
-        if(spec.field==Field::PitchDecay) p.editCurve=Param::Curve::kExponential;
-        p.defaultValue=spec.initial;
-        if(!voice) p.displayName=fmt::format("{} {}",s+1,spec.name);
-        else if(id<params::sendStart || spec.field==Field::Preview) p.displayName=spec.name;
-        else p.displayName=fmt::format("{} {}",spec.name,spec.slot+1);
-        p.valueFormatter=[id](const Patch& patch,float x){return Format(id,patch,x);};
-        section.elements.push_back({.type=Layout::EditorElement::Type::kParam,.id=id});
-      };
-      for(int id=start; id<end; ++id) {
-        add(id);
-        if(params::table[id].field==Field::Tune) {
-          add(params::Id(Field::PitchEnv,s));
-          add(params::Id(Field::PitchDecay,s));
-        }
-      }
-      if(voice) add(params::previewId);
-      layout.sections.push_back(std::move(section));
-    }
-    meta.layoutFlat=layout;
-    meta.layout23=layout;
-    for(const auto& section:layout.sections) {
-      int count=0;
-      for(auto element:section.elements) {
-        if(count%9==0)
-          meta.layout33.sections.push_back({.name=section.name,.shortName=section.shortName});
-        meta.layout33.sections.back().elements.push_back(element);
-        ++count;
-      }
-    }
-    meta.outputChannels=Patch::Metadata::OutputChannels::kStereo;
-    meta.maxVoices=1;
-    meta.initDefaultMacros=[](auto& macros){
-      int i=0;
-      for(const auto& m : params::macros)
-        macros[i++]=Patch::Metadata::Macro{.displayName=m.name,.modifiers={{m.target,1.f}},.bipolar=m.bipolar};
-    };
+  static void InitControls() {
+    if (!paramHandlers.empty()) return;
+    Handlers(std::make_index_sequence<params::count>{});
+    auto& formatters=psyn_bridge::PluginAdapter<DrmsVoice>::s_formatters;
+    formatters.resize(params::count);
+    for (int id=0; id<params::count; ++id)
+      formatters[id]=[id](const Patch& patch,float x){return Format(id,patch,x);};
   }
 };
 } // namespace polysynth
 
-PSYN_REGISTER_CPP_VOICE(polysynth::DrmsVoice)
+// Use the SDK's voice and formatting adapters but avoid reconstructing a
+// C++ Patch::Metadata on every Sound change. No patch state is shared.
+template<>
+void psyn_bridge::PluginAdapter<polysynth::DrmsVoice>::createMetadata(
+    const void* patch,void* builder) {
+  if (!g_host || !builder) return;
+  polysynth::DrmsVoice::InitControls();
+  drms::editor::Describe(*g_host,patch,builder);
+}
+
+// The C++ randomizer constructs a temporary PsynPatchProxy (320-byte
+// allocation) while CE has audio interrupts disabled. This write-only
+// callback needs no proxy. Keep every other callback from the SDK adapter.
+static void RandomizeKit(void* patch,uint32_t seed) {
+  const auto* host=psyn_bridge::g_host;
+  if (!patch || !host || !host->patch_set_param_value) return;
+  constexpr int assign=static_cast<int>(polysynth::Patch::ParamChangeSource::kPatchAssign);
+  drms::random_kit::Roll(seed,[&](int id,float value) {
+    host->patch_set_param_value(patch,id,true,value,assign);
+  });
+}
+
+extern "C" const PsynPluginApi* psyn_plugin_entry(const PsynHostApi* host) {
+  psyn_bridge::g_host=host;
+  static PsynPluginApi api{};
+  api=*psyn_bridge::PluginAdapter<polysynth::DrmsVoice>::getApi();
+  api.randomize_patch=&RandomizeKit;
+  return &api;
+}

@@ -4,17 +4,18 @@
 #include <memory>
 #include "drms_source.h"
 
-int main(int argc,char**) {
+int main(int argc,char** argv) {
   if(argc==1) {
     for(auto& r:drms::kRecipes)
-      std::printf("%s\t%d\t%s\t%s\t%d:%d\n", r.name,int(r.type),r.knob_a.axis,
-                  r.knob_b.axis,int(r.kind),int(r.model));
+      std::printf("%s\t%d\t%s\t%s\t%d:%d\t%s\n", r.name,int(r.type),r.knob_a.axis,
+                  r.knob_b.axis,int(r.kind),int(r.model),drms::ThirdName(r));
     return 0;
   }
   int id;
   drms::StrikeInput p;
-  while(std::scanf("%d%f%f%f%f%f%f",&id,&p.knob_a,&p.knob_b,&p.tune,&p.decay,
-                   &p.pitch_env,&p.pitch_decay_ms)==7) {
+  p.morph=std::strcmp(argv[1],"morph")==0;
+  while(std::scanf("%d%f%f%f%f%f%f%f",&id,&p.knob_a,&p.knob_b,&p.tune,&p.decay,
+                   &p.pitch_env,&p.pitch_decay_ms,&p.knob_c)==8) {
     if(id<0 || id>=drms::kNumRecipes) return 2;
     auto engine=std::make_unique<drms::Engine>();
     engine->Strike(drms::kRecipes[id],p);

@@ -231,7 +231,7 @@ def check_metadata(m, report, expect):
     # Lists and labels the Patch Editor builds, with its buffer sizes.
     bad = []
     for sec in flat:
-        shown = len(sec["elements"]) + (1 if sec["name"] == "Voice" else 0)
+        shown = len(sec["elements"]) + (1 if "Voice" in (sec["name"], sec["short"]) else 0)
         if shown > MAX_SECTION_PARAMS:
             bad.append("%s lists %d entries (the editor shows %d)"
                        % (sec["name"], shown, MAX_SECTION_PARAMS))

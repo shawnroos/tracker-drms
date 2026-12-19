@@ -12,6 +12,43 @@ from psyn_audio import flatten
 from psyn_machine import Machine
 
 
+def check_expression(m, voice, report):
+    if len(m.metadata['params']) < 136:
+        report.check(False, "missing expression controls")
+        return
+    def hit(note, velocity=114, *, strokes=1, touch=0, grip=0, preview=1, morph=0, spread=.5, saturate=0):
+        m.audio("voice_reset", [voice])
+        m.apply_defaults([voice])
+        for pid, value in enumerate((preview, strokes, touch, grip, morph, saturate), 130):
+            m.set_param([voice], pid, value)
+        m.set_param([voice],41,spread)
+        m.note_on(voice, note, velocity)
+        return flatten([m.render(voice) for _ in range(48)])
+
+    report.check([m.format_param(pid,x) for pid,x in
+                  [(131,1),(131,2),(132,0),(132,.5),(133,-1),(133,0),(133,1)]] ==
+                 ['Off','On','Off','50 %','Tight 100 %','Neutral','Loose 100 %'],
+                 "expression labels")
+    report.check(m.format_param(134,0)=='Classic' and m.format_param(134,1)=='Morph' and
+                 hit(67)==hit(67,morph=1) and hit(67,spread=1)!=hit(67,morph=1,spread=1),
+                 "Morph mode: neutral centre and new clap path")
+    report.check(m.format_param(135,0)=='Off' and
+                 len({tuple(hit(60,saturate=x)) for x in (0,.5,1)})==3,
+                 "master saturation sweep")
+    for key in (61,63,66,68,70):
+        normal = hit(key-1)
+        alternate = hit(key,strokes=2)
+        report.check(normal == hit(key) == hit(key-1,strokes=2) and
+                     alternate != normal and any(alternate), f"alternate stroke {key}")
+    report.check(hit(61,strokes=2,preview=2)==hit(60), "preview reserves normal kick")
+    report.check(hit(62,90,touch=1)==hit(62,90) and
+                 len({tuple(hit(62,66,touch=x)) for x in (0,.5,1)})==3 and
+                 hit(62,120,touch=1)!=hit(62,120), "Touch depth and neutral velocity")
+    for note in (60,62,64,65,67,71,54):
+        distinct = len({tuple(hit(note,grip=x)) for x in (-1,0,1)})
+        report.check(distinct==(1 if note in (60,54) else 3), f"Grip selectivity {note}")
+
+
 def check_owners(m, voice, report):
     """Compare attacks with identical mixer history and different lane history."""
     def attack(sound, action, prime):
@@ -53,7 +90,7 @@ def check_owners(m, voice, report):
         start = 96 if prime else 0  # eight 12-sample fade blocks
         return left[start:start+12*128]
 
-    for sound in (9,10,90,93):
+    for sound in (9,10,90,93,103,110,118,131,134,141):
         clean = stolen(sound, False)
         report.check(any(clean) and clean == stolen(sound, True),
                      f"recipe {sound}: independent of stolen owner")
@@ -61,6 +98,22 @@ def check_owners(m, voice, report):
             clean = attack(sound, action, False)
             report.check(any(clean) and clean == attack(sound, action, True),
                          f"recipe {sound}: independent of pre-{action} owner")
+
+
+def check_third(m, voice, report):
+    for slot, note in enumerate((60,62,64,65,67,69,71,72,55)):
+        def hit(pid, value):
+            m.audio("voice_reset", [voice])
+            m.apply_defaults([voice])
+            m.set_param([voice], pid, value)
+            m.note_on(voice, note, 100)
+            return flatten([m.render(voice) for _ in range(22)])
+        pid = 136+slot
+        lo, mid, hi = (hit(pid, x) for x in (.5,1,1.5))
+        report.check(lo != mid and mid != hi and lo != hi and
+                     hit(136+(slot+1)%9, 1.5) == mid and
+                     all(math.isfinite(x) and abs(x)<1 for x in lo+mid+hi),
+                     f"slot {slot+1}: independent third knob and no leakage")
 
 
 def check_pitch(m, voice, report):
@@ -155,7 +208,7 @@ def run_drms(path, report, json_out=None):
     m = Machine(path)
     m.create_metadata()
     import drms_params
-    check_metadata(m, report, {"param_count": 131, "golden": drms_params,
+    check_metadata(m, report, {"param_count": 145, "golden": drms_params,
         "tiles": [(name, label, icon, drms_params.page(i))
                   for i,(name,label,icon) in enumerate([
                       ("1 Kick", "Kick", "kick"), ("2 Snare", "Snare", "snare"),
@@ -164,19 +217,29 @@ def run_drms(path, report, json_out=None):
                       ("6 Percussion Bell", "Perc", "percussion"),
                       ("7 Cymbal", "Cymbal", "cymbal"),
                       ("8 Percussion Rim", "Perc", "percussion"),
-                      ("9 Tom", "Tom", "tom"), ("Voice", "Voice", "gear")])]})
+                      ("9 Tom", "Tom", "tom"), ("Kit", "Voice", "gear")])]})
+    report.check(all(sec['elements']==[(1,p) for p in drms_params.page_ids(i)]
+                     for i,sec in enumerate(m.metadata['flat'])),
+                 "Kit selectors and drum sends use the original slot IDs")
     macros = m.metadata["macros"]
     report.check(set(macros) == set(range(6)) and all(
         macros[i]["modifiers"] == [(pid, 1.)]
-        for i, pid in enumerate((90, 91, 92, 1, 11, 28))), "M1-M6 only, no Velocity target")
+        for i, pid in enumerate((90, 91, 92, 1, 11, 133))), "M1-M6 only, no Velocity target")
     params = firmware_params(m.metadata)
-    for version, count in (('0.1',112), ('0.2',130)):
+    for version, count in (('0.1',112), ('0.2',130), ('0.3',131), ('0.4–0.7',136)):
         for sleep in (0,1):
             old = [p["max"] for p in params[:count]] + [sleep]
             accepted, migrated, _ = firmware_deserialize(params, old, True)
             expected = old[:-1] + [p['default'] for p in params[count:]]
-            report.check(accepted and len(migrated)==132 and migrated==expected,
-                         f"{version} patch, Voice Sleep {sleep}: old settings retained, preview off")
+            report.check(accepted and len(migrated)==146 and migrated==expected,
+                         f"{version} patch, Voice Sleep {sleep}: old settings retained, missing controls neutral")
+    for sleep in (0,1):
+        patch = [p['default'] for p in params]
+        patch[0],patch[130],patch[135],patch[136],patch[144],patch[145] = 141,39,.75,.5,1.5,sleep
+        accepted,values,notes = firmware_deserialize(params,patch,True)
+        report.check(accepted and not notes and values==patch, f'0.8 retains Voice Sleep {sleep} and new IDs')
+    report.check([m.format_param(136,x) for x in (.5,1,1.5)]==['0 %','50 %','100 %'],
+                 'third knob displays 0–100% with neutral centre')
     stored = [p["default"] for p in params[:-2]]
     accepted, values, _ = firmware_deserialize(params, stored, True)
     report.check(accepted and values[-2] == params[-2]["default"], "short patch inherits missing default")
@@ -219,23 +282,32 @@ def run_drms(path, report, json_out=None):
         axes.append(m.format_param(1, .5))
         labels.extend([m.format_param(0, sound), axes[-1], m.format_param(2, 1),
                        m.format_param(3, -1), m.format_param(4, 1)])
-    report.check(axes[0].startswith("Punch") and axes[0]!=axes[1] and
-                 m.format_param(3, .5).endswith("st"), "formatters follow Sound")
+    report.check(m.format_param(0,100)=='Felt Kick' and
+                 m.format_param(0,128)=='Stick Tip' and
+                 m.format_param(0,141)=='Cold Steps' and axes[-1]=='50 %' and
+                 m.format_param(130,39)=='Tin Spring', 'expanded sound and preview IDs')
+    report.check(set(axes)=={'50 %'} and m.format_param(2,1)=='100 %' and
+                 m.format_param(3, .5).endswith("st"), "named controls show the percentage only")
     bad = [s for s in labels if not s or len(s)>23 or "plaits" in s.lower() or "mutable" in s.lower()]
     report.check(not bad, "formatted values fit the display", str(bad[:3]))
     m.patch_sets.clear()
-    m.plugin("randomize_patch", [m.host_patch, 1234])
-    report.check({p for p,_,_,_ in m.patch_sets} == {10*i+j for i in range(9) for j in (1,2)}
-                 and all(has and 0<=x<=1 for _,has,x,_ in m.patch_sets), "randomizer only changes axes")
+    m.audio("randomize_patch", [m.host_patch, 1234])
+    fields = set(range(90)) | set(range(112,131)) | set(range(136,145))
+    report.check(len(m.patch_sets)==len(fields) and {p for p,_,_,_ in m.patch_sets}==fields and
+                 all(has and source==2 and params[p]['min']<=x<=params[p]['max']
+                     for p,has,x,source in m.patch_sets),
+                 "Randomize Patch writes nine complete slots and Preview only")
     m.audio("voice_reset", [voice])
     for pid,spec in m.metadata["params"].items():
         m.set_param([voice], pid, spec["max"])
     m.note_on(voice, 72, 127)
     left, right = m.render(voice)
     report.check(all(math.isfinite(x) for x in left+right) and any(right),
-                 "all 131 controls changed before one render")
+                 "all 145 controls changed before one render")
+    check_expression(m, voice, report)
     check_preview(m, voice, report)
     check_pitch(m, voice, report)
+    check_third(m, voice, report)
     check_owners(m, voice, report)
     from drms_gate import measure, LIMIT, TARGET
     results, stack = measure(m, voice, drms_params.MODELS)

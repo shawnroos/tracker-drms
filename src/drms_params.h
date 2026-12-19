@@ -6,7 +6,8 @@
 namespace drms::params {
 enum class Field {
   Sound, KnobA, KnobB, Tune, Attack, Decay, Level, Pan, Filter, Chokes,
-  Scale, Squash, Drive, Volume, SquashSend, DriveSend, PitchEnv, PitchDecay, Preview
+  Scale, Squash, Drive, Volume, SquashSend, DriveSend, PitchEnv, PitchDecay, Preview, Strokes, Touch, Grip,
+  KnobMode, Saturate, KnobC
 };
 
 struct Spec {
@@ -15,7 +16,9 @@ struct Spec {
   float initial;
   float low = 0, high = 1;
   int slot = 0;
-  bool IsEnum() const { return field == Field::Sound || field == Field::Chokes || field == Field::Preview; }
+  bool IsEnum() const { return field == Field::Sound || field == Field::Chokes ||
+                               field == Field::Preview || field == Field::Strokes ||
+                               field == Field::KnobMode; }
 };
 
 // These positions are saved in patches. Append new IDs; never reorder them.
@@ -45,7 +48,16 @@ inline constexpr Spec pitch[] = {
 };
 inline constexpr int pitchStart = sendStart + slots * std::size(sends);
 inline constexpr int previewId = pitchStart + slots * std::size(pitch);
-inline constexpr int count = previewId + 1;
+// 0.3 injected Voice Sleep at 131: both 0 (invalid) and 1 load as Off.
+inline constexpr Spec expression[] = {
+  {Field::Strokes,"Strokes",1,1,2}, {Field::Touch,"Touch",0}, {Field::Grip,"Grip",0,-1},
+  {Field::KnobMode,"Knob Mode",0}, {Field::Saturate,"Saturate",0}
+};
+// Old files put Voice Sleep here. On (1) is neutral; Off (0) is out of
+// range, so CE restores the neutral default. Display and DSP use 0..1.
+inline constexpr int thirdStart = previewId + 1 + std::size(expression);
+inline constexpr int count = thirdStart + slots;
+constexpr float ThirdAmount(float value) { return std::clamp(value-.5f,0.f,1.f); }
 constexpr float Semitones(float stored) { return (stored - 1.f) * 12.f; }
 
 inline constexpr auto table = [] {
@@ -73,7 +85,9 @@ inline constexpr auto table = [] {
     }
   }
   // Former Voice Sleep ID: 1 is Off, 0 falls back to Off on load.
-  result[previewId] = {Field::Preview,"Preview",1,1,1+std::size(grooves)};
+  result[id++] = {Field::Preview,"Preview",1,1,1+std::size(grooves)};
+  for (auto p : expression) result[id++] = p;
+  for (int s=0; s<slots; ++s) result[id++]={Field::KnobC,"Knob C",1,.5f,1.5f,s};
   return result;
 }();
 
@@ -82,7 +96,7 @@ constexpr int Id(Field field, int slot=0) {
     if (table[i].field == field && table[i].slot == slot) return i;
   return -1;
 }
-static_assert(Id(Field::Sound) == 0 && Id(Field::PitchEnv) == 112 && previewId == 130);
+static_assert(Id(Field::Sound) == 0 && Id(Field::PitchEnv) == 112 && previewId == 130 && thirdStart == 136);
 
 struct Macro {
   int target;
@@ -92,6 +106,6 @@ struct Macro {
 inline constexpr Macro macros[] = {
   {Id(Field::Scale),"Decay Scale",true}, {Id(Field::Squash),"Squash",false},
   {Id(Field::Drive),"Drive",false}, {Id(Field::KnobA,0),"Slot 1 A",true},
-  {Id(Field::KnobA,1),"Slot 2 A",true}, {Id(Field::Filter,2),"Slot 3 Filter",true}
+  {Id(Field::KnobA,1),"Slot 2 A",true}, {Id(Field::Grip),"Grip",true}
 };
 } // namespace drms::params

@@ -1,4 +1,5 @@
 """Measure rendered recipes, not their parameter ranges."""
+import hashlib
 import itertools
 import struct
 import subprocess
@@ -15,8 +16,11 @@ def rows():
 
 
 class Renderer:
+    def __init__(self, morph=False):
+        self.mode = 'morph' if morph else 'render'
+
     def __enter__(self):
-        self.p = subprocess.Popen([EXE, 'render'], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.p = subprocess.Popen([EXE, self.mode], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         return self
 
     def __exit__(self, *_):
@@ -24,15 +28,15 @@ class Renderer:
         if self.p.wait():
             raise RuntimeError('renderer failed')
 
-    def hit(self, i, a=.5, b=.5, tune=0, decay=.5, pitch=0, ms=12):
-        self.p.stdin.write(f'{i} {a} {b} {tune} {decay} {pitch} {ms}\n'.encode())
+    def hit(self, i, a=.5, b=.5, tune=0, decay=.5, pitch=0, ms=12, c=.5):
+        self.p.stdin.write(f'{i} {a} {b} {tune} {decay} {pitch} {ms} {c}\n'.encode())
         self.p.stdin.flush()
         n, = struct.unpack('<i', self.p.stdout.read(4))
         if n < 1:
             raise ValueError(f'{i}: not silent after 10 seconds')
         x = np.frombuffer(self.p.stdout.read(4*n), dtype='<f4')
         if x.size != n or not np.isfinite(x).all() or np.abs(x).max() >= 1:
-            raise ValueError(f'{i}: invalid peak {np.abs(x).max()} at {a,b,tune,decay}')
+            raise ValueError(f'{i}: invalid peak {np.abs(x).max()} at {a,b,c,tune,decay}')
         return x
 
 
@@ -65,7 +69,7 @@ def onset(x, size):
 def distinct(name, sweeps, attacks=None):
     directions = []
     listen = []
-    for axis, (label, sweep) in enumerate(zip('AB', sweeps)):
+    for axis, (label, sweep) in enumerate(zip('ABC', sweeps)):
         for i,j in ((0,1),(1,2),(2,3),(3,4),(0,4),(0,2),(2,4)):
             distance=np.linalg.norm(sweep[j]-sweep[i])
             if np.isfinite(distance) and distance >= .035:
@@ -80,30 +84,64 @@ def distinct(name, sweeps, attacks=None):
                     continue
             raise ValueError(f'{span} has a dead span')
         directions.append(sweep[-1]-sweep[0])
-    a,b = directions
-    if np.argmax(abs(a)) == np.argmax(abs(b)):
-        residual = b-a*np.dot(a,b)/np.dot(a,a)
-        if np.linalg.norm(residual)<.045:
-            raise ValueError(f'{name}: knobs A and B track the same feature')
+    for i,j in itertools.combinations(range(len(directions)),2):
+        a,b = directions[i],directions[j]
+        if np.argmax(abs(a)) == np.argmax(abs(b)):
+            residual = b-a*np.dot(a,b)/np.dot(a,a)
+            if np.linalg.norm(residual)<.045:
+                raise ValueError(f'{name}: knobs {"ABC"[i]} and {"ABC"[j]} track the same feature')
     return listen
 
 
-def test():
+def fingerprint(x):
+    # Time-resolved spectrum, normalized to reject pure gain differences.
+    y = np.zeros(16384)
+    y[:len(x[:16384])] = x[:16384]
+    spectrum = np.abs(np.fft.rfft(y.reshape(-1,512)*np.hanning(512)))
+    norm = np.linalg.norm(spectrum)
+    if not np.isfinite(norm) or norm < 1e-6:
+        raise ValueError('empty attack')
+    return (spectrum/norm).ravel()
+
+
+def independent(hits):
+    # A combination of the first two movements can pass pairwise checks.
+    # Require energy outside their plane, including when A and B are not
+    # independent in this representation.
+    a,b,c = [fingerprint(axis[-1])-fingerprint(axis[0]) for axis in hits]
+    ab = np.column_stack((a,b))
+    extra = c-ab@np.linalg.lstsq(ab,c,rcond=None)[0]
+    if np.linalg.norm(extra)<.045:
+        raise ValueError('C repeats a combination of A and B')
+
+
+def check_combinations(renderer,i):
+    positions = [(0,0),(0,1),(1,0),(1,1),(.25,.75),(.75,.25)]
+    for a,b in positions:
+        lo,mid,hi = [fingerprint(renderer.hit(i,a,b,c=c)) for c in (0,.5,1)]
+        if (np.linalg.norm(hi-lo)<.035 or
+                min(np.linalg.norm(mid-lo),np.linalg.norm(hi-mid))<.01):
+            raise ValueError(f'C disappears at A={a}, B={b}')
+
+
+def test(morph=False):
     data = rows()
     errors = []
     defaults = []
-    with Renderer() as r:
-        for i,(name,kind,axis_a,axis_b,_) in enumerate(data):
+    with Renderer(morph) as r:
+        for i,(name,kind,axis_a,axis_b,_,axis_c) in enumerate(data):
             try:
-                assert TYPES[int(kind)] and axis_a!=axis_b
-                hits = [[r.hit(i, **{key:v}) for v in np.linspace(0,1,5)] for key in ('a','b')]
+                assert TYPES[int(kind)] and len({axis_a,axis_b,axis_c})==3
+                hits = [[r.hit(i, **{key:v}) for v in np.linspace(0,1,5)] for key in ('a','b','c')]
                 sweeps = np.array([[features(x) for x in axis] for axis in hits])
                 attacks = [[np.array([onset(x, n) for x in axis]) for n in (256,1024)]
                            for axis in hits]
                 for span in distinct(name, sweeps, attacks):
                     print('Listen:', span)
-                for args in itertools.product((0,1),(0,1),(-1,1),(0,1)):
-                    r.hit(i,*args)
+                independent(hits)
+                check_combinations(r,i)
+                for a,b,tune,decay,c in itertools.product((0,1),(0,1),(-1,1),(0,1),(0,.5,1)):
+                    r.hit(i,a,b,tune,decay,c=c)
                 for tune,ms in itertools.product((-1,1),(1,100)):
                     r.hit(i, tune=tune, pitch=48, ms=ms)
                 f = sweeps[0][2]
@@ -113,6 +151,13 @@ def test():
                 defaults.append((name,f))
             except (ValueError, AssertionError) as e:
                 errors.append(f'{name}: {e}')
+    # A gain-only copy must not pass the independence check.
+    try:
+        independent([hits[0],hits[1],[2*x for x in hits[0]]])
+    except ValueError as e:
+        assert 'repeats' in str(e)
+    else:
+        raise AssertionError('gain-only copy of A passed as C')
     # A plateau only at a quarter step must fail even if endpoints differ.
     curve = np.arange(25).reshape(5,5)
     other = np.zeros_like(curve)
@@ -131,13 +176,21 @@ def test():
             print('Caught',e)
         else:
             raise AssertionError('broken knob passed: '+expected)
-    print(f'{len(defaults)}/{len(data)} catalogue rows pass')
+    mode = 'Morph' if morph else 'Classic'
+    print(f'{mode}: {len(defaults)}/{len(data)} catalogue rows pass')
     if errors:
         raise SystemExit('\n'.join(errors))
-    assert len(set(row[0] for row in data))==len(data)==100
+    assert len(set(row[0] for row in data))==len(data)==142
+    original = ''.join('\t'.join(row[:5])+'\n' for row in data[:100])
+    assert hashlib.sha256(original.encode()).hexdigest() == (
+        '8298baa1096c5fc2e8abe970d2f52004c4186e4a63f2bfed8f41d7a035f2f807'
+    ), '0.4 sound names, axes, model IDs or order changed'
+    assert {int(row[1]) for row in data[100:]} == set(range(len(TYPES)))
+    assert {row[4] for row in data[100:]} == {f'3:{i}' for i in range(6)}
     for i,kind in enumerate(TYPES):
         assert sum(int(row[1])==i for row in data)>=3, kind
 
 
 if __name__ == '__main__':
     test()
+    test(morph=True)
