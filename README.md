@@ -1,12 +1,40 @@
 ![DRMS percussion synth for Tracker+ and Tracker Mini. The grid shows the 16 steps of the 808 groove.](assets/drms.png)
 
-**DRMS is a drum synth for the Polyend Tracker+ and Tracker Mini running [Tracker Community Edition](https://github.com/polyend/tracker-ce).** It synthesizes every hit on the device. One Tracker voice gives you nine drum slots and up to four simultaneous hits.
+# DRMS 0.10.0
 
-[**Listen to six kits · MP3, 28 seconds**](assets/drms-demo.mp3?raw=true) · [Install DRMS](INSTALL.md) · [Build from source](#build-on-macos)
+DRMS is a drum synth for **Polyend Tracker+ and Tracker Mini** with [Tracker Community Edition](https://github.com/polyend/tracker-ce). It synthesizes every hit on the device. One Tracker voice plays up to four hits at once.
+
+Choose from **142 sounds and 46 kits**. Put any sound in any of the nine slots. Try a bell, a pluck or a chord in slot 9 to play a melody over the drums.
+
+[**Hear the new macros · 25 s**](assets/drms-macros.mp3?raw=true) · [Hear six kits · 28 s](assets/drms-demo.mp3?raw=true) · [Install](INSTALL.md#install) · [Build from source](#build-on-macos)
+
+## Play the whole kit with three macros
+
+Load **808** and turn **M6** from left to right. The kick gains weight, the snare wires rattle and a single clap becomes a crowd. Return M6 to centre to hear the original kit again.
+
+Each sound has three character knobs. **M4, M5 and M6** move those knobs across all nine slots. Each drum starts from its own setting.
+
+| Macro | Control | 808 kick | 808 snare | 808 clap |
+|:---|:---|:---|:---|:---|
+| M4 | Kit A · first knob | Punch | Snap | Spread |
+| M5 | Kit B · second knob | Click | Shell | Tone |
+| M6 | Kit C · third knob | Weight | Rattle | Crowd |
+
+[**Listen to the macro demo**](assets/drms-macros.mp3?raw=true). Each groove plays four times: **centre → −70 → +70 → centre**. The demo matches the levels so you hear the change in tone.
+
+| Start | Kit | Macro |
+|:---|:---|:---|
+| 0:00 | 808 | M4 · Kit A |
+| 0:08 | Top Floor | M5 · Kit B |
+| 0:15.5 | Hand to Hand | M6 · Kit C |
+
+**M1** controls Decay Scale, **M2** controls Squash and **M3** controls Drive. [See the full macro controls](INSTALL.md#kit-macros).
+
+> **Upgrading from an older version?** Back up your patches before you [update DRMS](INSTALL.md#update-or-remove). Older patches keep their macro assignments. Voice Sleep resets to On. Load a new factory kit to try the new assignments.
 
 ## Hear the kits
 
-The grid above shows the 808 groove. Each groove plays twice in the demo. The audio comes from the DRMS plugin in an ARM emulator.
+The grid above shows the 808 groove. Each groove plays twice in the [six-kit demo](assets/drms-demo.mp3?raw=true). The audio comes from the DRMS plugin in an ARM emulator.
 
 | Time | Kit | BPM | Listen for |
 |:---|:---|---:|:---|
@@ -17,23 +45,21 @@ The grid above shows the 808 groove. Each groove plays twice in the demo. The au
 | 0:18 | **Ghost Choir** | 82 | Four synthetic voices trading phrases |
 | 0:24 | **Save Point** | 150 | A laser kick and an arcade melody |
 
-Choose from **142 sounds and 46 kits**. Put any sound in any slot. Give slot 9 a voice, a bell or a pluck to play a melody alongside the drums.
-
-## Eight hybrid kits
+### Eight hybrid kits
 
 [**Hear all eight · MP3, 37 seconds**](assets/drms-hybrids.mp3?raw=true)
 
 **Hand to Hand** puts a single clap on the left and a crowd on the right. **Below Deck** pairs a heavy sub kick with descending chords. **Top Floor** rolls its chords the other way. [Try all eight](INSTALL.md#try-the-hybrids).
 
-Version 0.9 also adjusts the third knobs on 37 familiar kits. Their sounds, grooves and other controls stay the same. The 808 is still identical to Init. After building, open `build/audition/kits/index.html` to switch between neutral and edited versions on the same beat.
+The 808 matches **Init Patch**. The other 45 kits use the third knob to shape individual sounds. After the build, open `build/audition/kits/index.html` to compare each kit with its third knobs at 50%.
 
-## Six sound sources
+### Six more ways to make a drum sound
 
 [**Hear the six DRMS instruments kits · MP3, 28 seconds**](assets/drms-originals.mp3?raw=true)
 
-Dead Room (0:00), Loose Change (0:05), Palm Reader (0:09), Night Ferry (0:14), Glass House (0:20) and Tin Spring (0:24). Each groove plays twice, with levels matched for comparison. This recording and the opening demo use the kits before the 0.9 edits.
+Dead Room (0:00), Loose Change (0:05), Palm Reader (0:09), Night Ferry (0:14), Glass House (0:20) and Tin Spring (0:24). Each groove plays twice, with levels matched for comparison. This recording and the six-kit demo use the kits before the 0.9 edits.
 
-Version 0.5 added 42 sounds across all 19 categories. Try **Dead Room** for a muffled snare and a picked bass, or **Night Ferry** for a minor chord over a spring and a hiss. [Try all six kits](INSTALL.md#try-the-new-instruments) or search for **DRMS instruments** in the listening desk.
+These six sources add 42 sounds. Try **Dead Room** for a muffled snare and a picked bass, or **Night Ferry** for a minor chord over a spring and a hiss. [Try all six kits](INSTALL.md#try-the-new-instruments) or search for **DRMS instruments** in the listening desk.
 
 | Source | Try | What to listen for |
 |---|---|---|
@@ -44,18 +70,12 @@ Version 0.5 added 42 sounds across all 19 categories. Try **Dead Room** for a mu
 | String | Palm Bass | The palm damps the upper harmonics before the low note. |
 | Chord | Dub Chord | Voicing brings in a seventh, then a ninth, without taking a second drum slot. |
 
-## Play the whole kit with three macros
-
-On every factory kit, **M4, M5 and M6** move the first, second and third character knobs across all nine drums. On the 808, M6 changes kick Weight, snare Rattle and clap Crowd in one gesture. Each drum starts from its own setting. Return to centre to get the original groove back.
-
-M1–M3 still control Decay Scale, Squash and Drive. [See how the macros work](INSTALL.md#kit-macros), including how to use an older saved patch.
-
 ## Play your first kit
 
-DRMS 0.10.0 requires Tracker Community Edition. It passed the [desktop checks](REPORT.md). The third knob, Kit screen, sounds and Randomize Patch still need a hardware check.
+DRMS 0.10.0 passed the [desktop checks](REPORT.md). Hardware testing of the new controls is still pending.
 
 1. [Build the install ZIP](#build-on-macos).
-2. Back up your SD card. Follow the [installation guide](INSTALL.md) for your card’s `System` or `.system` folder.
+2. Back up your SD card. Follow the [installation guide](INSTALL.md#install) for your card’s `System` or `.system` folder.
 3. Open **DRMS → Load Patch → Previews**. Highlight **Roller**.
 4. Hold **Preview** to hear one pass. Release early to stop new hits.
 5. Go up one folder. Load **Roller** there to play the drums yourself.
@@ -113,9 +133,11 @@ Try **Knob Mode → Morph** for a different sweep on each sound. Turn up **Satur
 
 Install Xcode Command Line Tools, Git, Make, Python 3 with `venv` and `pip`, `unzip` and librsvg (`brew install librsvg`). Apple Silicon also needs Rosetta 2 for the Arm compiler.
 
-From the repository root:
+To build the plugin, install ZIP and listening desk, run:
 
 ```sh
+git clone https://github.com/shawnroos/tracker-drms.git
+cd tracker-drms
 ./dependencies.sh
 make verify
 open build/audition/index.html
