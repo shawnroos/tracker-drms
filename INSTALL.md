@@ -1,4 +1,4 @@
-# DRMS 0.9.0 · Tracker+ and Tracker Mini
+# DRMS 0.10.0 · Tracker+ and Tracker Mini
 
 **Desktop-tested candidate for Tracker Community Edition 1.1.1.** Not yet tested on hardware or approved by ear. No firmware changes or samples are required. Back up the card, power down the Tracker and start at low volume.
 
@@ -19,6 +19,25 @@ Open **Edit Patch → Voice**. The grid still calls this tile **Voice** so Track
 1. Choose sounds in the first nine rows: **1 C5**, **2 D5**, **3 E5**, **4 F5**, **5 G5**, **6 A5**, **7 B5**, **8 C6** and **9 Pitched**. Changing a sound keeps that slot’s other settings.
 2. Open the matching drum tile. The first three rows show what you can adjust. For example, **Felt Kick** gives you **Beater**, **Pillow** and **Shell** instead of **Punch**, **Click** and **Weight**.
 3. Adjust **Drive Send** and **Squash Send** below Filter on that drum. Set the master **Drive** and **Squash** amounts below the sound choices on the Kit screen.
+
+## Kit macros
+
+Init, all 46 factory kits and their preview copies use the same six assignments.
+
+| Macro | Destination | What moves |
+|---|---|---|
+| M1 | Decay Scale | Drum lengths |
+| M2 | Squash | Compression |
+| M3 | Drive | Distortion |
+| M4 | Kit A | First character knob on all nine drums |
+| M5 | Kit B | Second character knob on all nine drums |
+| M6 | Kit C | Third character knob on all nine drums |
+
+Try M6 on the 808. Turn right to add kick Weight, snare Rattle and clap Crowd together. Turn left to lighten the kick, quiet the wires and reduce the number of hands. Play the next hit to hear changes to the attack.
+
+The last three rows on **Voice → Kit** set the starting positions of Kit A, B and C. Leave them at Neutral to sweep the full range with the macros. At +50 each drum moves halfway from its own setting to maximum. For example, 20% and 80% become 60% and 90%. At −50 those same drums move to 10% and 40%. The drum pages keep showing the local settings. Return to centre to hear those settings again, including any edits you made during the sweep.
+
+Changing a sound changes what its three knobs do, not their order. M4–M6 work in both Classic and Morph. Randomize Patch keeps these assignments and the Kit settings. When you load an older saved patch, its own macro assignments take precedence.
 
 ## Third knob
 
@@ -69,7 +88,7 @@ Each slot has Pitch Env and Pitch Decay after Tune. Try the 909 kick at +24 st a
 Open **Voice**. These settings apply to the kit. Save a new patch to keep them.
 
 - **Touch** changes the sound of each hit with step volume or MIDI velocity. Start at 60%. Alternate soft and hard hits on D5. MIDI velocity 90 keeps the original tone. Off keeps the normal velocity response for level alone.
-- **Grip** changes the length of snares, hats, shakers, claps, rides and cymbals. Turn left for tight hits or right for loose hits. It also changes clap spacing. Kicks and pitched slot 9 stay fixed. **M6** controls Grip in new kits.
+- **Grip** changes the length of snares, hats, shakers, claps, rides and cymbals. Turn left for tight hits or right for loose hits. It also changes clap spacing. Kicks and pitched slot 9 stay fixed. Adjust Grip on **Voice → Kit**.
 - **Knob Mode → Morph** lets the knobs move several sound parameters at different rates. On Clap, raise Spread slowly from 50%. The bursts move apart first. Most of the extra brightness comes after 75%. Set all three knobs to 50% with Touch off and Grip neutral to hear the same centre as Classic.
 - **Saturate** rounds off peaks across the full stereo mix after Squash, before Volume. Start near 30%. Drive still acts on each drum before its filter. Saturate also affects drums with their Drive and Squash sends at zero.
 - **Strokes → On** gives five chromatic notes alternate attacks. Use chromatic note entry or MIDI. The Major pad layout omits them.
@@ -86,7 +105,7 @@ Each stroke uses the same slot, sends and chokes as the white key below it. If s
 
 Touch, Grip, Knob Mode and Strokes take effect on the next hit. The three knobs respond during playback. Turn them before the next hit to hear the full change. A finished attack cannot change, and the clap count and cowbell envelope are set at the strike. Saturate also responds during a hit.
 
-Saved 0.8 patches keep their three knob settings, preview choice, macros and Voice Sleep. Patches from before 0.8 keep their drum settings, preview choice and macros, with all nine third knobs at 50%. **Voice Sleep resets to On** when loading a pre-0.8 patch. Turn it off again if needed. Save under a new name: versions before 0.8 cannot read third-knob settings, and 0.8 cannot play the eight new previews.
+Patches saved before 0.10 keep their drum settings, preview choice and macros. Kit A/B/C start at Neutral. **Voice Sleep resets to On** for these older patches. Turn it off again if needed. Patches from before 0.8 also start with each third knob at 50%. Save under a new name: older versions cannot read the Kit A/B/C assignments.
 
 ## Install
 
@@ -96,7 +115,7 @@ Check the SD card's root before copying. CE uses **System** first and falls back
 
 ```sh
 CARD=/Volumes/TRACKER
-unzip -n DRMS-0.9.0.zip 'System/*' -d "$CARD"
+unzip -n DRMS-0.10.0.zip 'System/*' -d "$CARD"
 ```
 
 - **Hidden .system only:** Extract the zip on your computer, not on the card. Copy `System/Synths/DRMS.psyn` to `.system/Synths/` and the contents of `System/Synths/Patches/DRMS/`, including its Previews subfolder, to `.system/Synths/Patches/DRMS/`. **Do not create System**: it would hide the files CE already uses.
@@ -141,7 +160,7 @@ The 42 new sounds follow Bass Chop in every Sound menu. The six DRMS instruments
 - **Palm Reader:** Accent Heel Toe and turn Edge up for a slap. Try both directions of Pull on Zip Tie.
 - **Night Ferry:** Play a bass-register note. Turn Voicing up to add a seventh and then a ninth. The entire chord counts as one hit.
 - **Glass House:** Increase Rub on Bowed Glass for a softer onset. Turn Beating up to separate the pitches.
-- **Tin Spring:** Compare the short suspended chord and the pitched Spring Wire. Use M6 to tighten the hats without shortening the string.
+- **Tin Spring:** Compare the short suspended chord and the pitched Spring Wire. Use Grip to tighten the hats without shortening the string.
 
 ## Play
 
@@ -163,14 +182,14 @@ The kit uses one firmware voice and plays four hits at once. A fifth hit replace
 
 The first nine tiles use the firmware's built-in icons. In order: **Kick, Snare, Hihat, Hihat, Perc, Perc, Cymbal, Perc, Tom**. The first Hihat is slot 3 (closed); the second is 4 (open). Perc covers slots 5, 6 and 8. These are fixed positions, not labels that follow sound changes. Open a tile and check the number in the heading to identify the slot. Tune is in semitones, Attack in milliseconds and Decay in percent. Decay 50% is the recipe's normal length. Filter is low-pass left, off at centre, high-pass right. Velocity sets hit gain directly.
 
-The Kit screen also holds Decay Scale, Saturate, Volume, the expression controls, Preview and the firmware's Voice Sleep switch. The compressor hears dry slots too. To duck the hats without compressing the kick, turn up Squash and set **Kick → Squash Send** to zero. M1–M6 control Decay Scale, Squash, Drive, Slot 1 A, Slot 2 A and Grip in new kits. Older kits may still assign M6 to Slot 3 Filter. There is no Velocity tile. Custom icons appear in the listening desk, not on the device.
+The Kit screen also holds Decay Scale, Saturate, Volume, the expression controls, Preview and the firmware's Voice Sleep switch. The compressor hears dry slots too. To duck the hats without compressing the kick, turn up Squash and set **Kick → Squash Send** to zero. See [Kit macros](#kit-macros) for the default assignments. There is no Velocity tile. Custom icons appear in the listening desk, not on the device.
 
 ## Update or remove
 
 Back up your patches. An update replaces the 46 factory files and their 46 preview copies, so rename personal versions first. On a **System** card only, with CARD set as above:
 
 ```sh
-unzip -o DRMS-0.9.0.zip 'System/*' -d "$CARD"
+unzip -o DRMS-0.10.0.zip 'System/*' -d "$CARD"
 ```
 
 On a hidden card repeat the manual copy, replacing only the matching files. To uninstall, back up projects and patches that rely on DRMS, then remove only DRMS.psyn and the 92 supplied .patch files from the active synth directory. Leave your own patches and other engines alone.

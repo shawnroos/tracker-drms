@@ -3,7 +3,27 @@
 
 using namespace drms;
 
+static void CheckKitAxis() {
+  std::array<Slot,9> slots{};
+  KitAxis<&Slot::c> axis;
+  for(int i=0;i<9;i++) axis.SetLocal(slots,i,i/8.f);
+  for(float amount : {1.f,-1.f,.5f,-.5f,0.f}) {
+    axis.SetMaster(slots,amount);
+    for(int i=0;i<9;i++) {
+      float expected=(i/8.f)*(1-std::fabs(amount))+std::max(amount,0.f);
+      CHECK(slots[i].c==expected,"relative kit sweep slot %d",i);
+      CHECK(slots[i].a==.5f && slots[i].b==.5f,"other axes stay put");
+    }
+  }
+  axis.SetMaster(slots,-.5f);
+  axis.SetLocal(slots,8,.75f);
+  CHECK(slots[8].c==.375f && slots[7].c==.4375f,"edit local under macro");
+  axis.SetMaster(slots,0);
+  CHECK(slots[8].c==.75f,"neutral restores latest local");
+}
+
 int main() {
+  CheckKitAxis();
   constexpr int keys[] = {0,0,1,1,2,3,3,4,4,5,5,6,7};
   for (int n=0;n<128;n++)
     CHECK(SlotFor(n)==(n>=60 && n<=72 ? keys[n-60] : 8), "note %d",n);

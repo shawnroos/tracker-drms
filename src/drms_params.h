@@ -7,7 +7,7 @@ namespace drms::params {
 enum class Field {
   Sound, KnobA, KnobB, Tune, Attack, Decay, Level, Pan, Filter, Chokes,
   Scale, Squash, Drive, Volume, SquashSend, DriveSend, PitchEnv, PitchDecay, Preview, Strokes, Touch, Grip,
-  KnobMode, Saturate, KnobC
+  KnobMode, Saturate, KnobC, KitA, KitB, KitC
 };
 
 struct Spec {
@@ -56,7 +56,14 @@ inline constexpr Spec expression[] = {
 // Old files put Voice Sleep here. On (1) is neutral; Off (0) is out of
 // range, so CE restores the neutral default. Display and DSP use 0..1.
 inline constexpr int thirdStart = previewId + 1 + std::size(expression);
-inline constexpr int count = thirdStart + slots;
+// 0.8/0.9 Voice Sleep occupied 145. One is centre; CE replaces zero
+// (outside this range) with the same default. A full bipolar sweep is ±.5.
+inline constexpr Spec kitAxes[] = {
+  {Field::KitA,"Kit A",1,.5f,1.5f}, {Field::KitB,"Kit B",1,.5f,1.5f},
+  {Field::KitC,"Kit C",1,.5f,1.5f}
+};
+inline constexpr int count = thirdStart + slots + std::size(kitAxes);
+constexpr float KitAmount(float value) { return 2.f*(value-1.f); }
 constexpr float ThirdAmount(float value) { return std::clamp(value-.5f,0.f,1.f); }
 constexpr float Semitones(float stored) { return (stored - 1.f) * 12.f; }
 
@@ -88,6 +95,7 @@ inline constexpr auto table = [] {
   result[id++] = {Field::Preview,"Preview",1,1,1+std::size(grooves)};
   for (auto p : expression) result[id++] = p;
   for (int s=0; s<slots; ++s) result[id++]={Field::KnobC,"Knob C",1,.5f,1.5f,s};
+  for (auto p : kitAxes) result[id++] = p;
   return result;
 }();
 
@@ -105,7 +113,7 @@ struct Macro {
 };
 inline constexpr Macro macros[] = {
   {Id(Field::Scale),"Decay Scale",true}, {Id(Field::Squash),"Squash",false},
-  {Id(Field::Drive),"Drive",false}, {Id(Field::KnobA,0),"Slot 1 A",true},
-  {Id(Field::KnobA,1),"Slot 2 A",true}, {Id(Field::Grip),"Grip",true}
+  {Id(Field::Drive),"Drive",false}, {Id(Field::KitA),"Kit A",true},
+  {Id(Field::KitB),"Kit B",true}, {Id(Field::KitC),"Kit C",true}
 };
 } // namespace drms::params

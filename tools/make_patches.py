@@ -50,8 +50,9 @@ def decode(path, params):
     fields = dict(line.split('=',1) for line in result.stdout.splitlines())
     if int(fields['instrumentTypeId'])!=701 or int(fields['params_count'])!=len(params):
         raise ValueError('wrong engine or parameter count')
-    if fields['macro.5'].split('|')[:4]!=['Grip','1','1','133:1']:
-        raise ValueError('M6 must control bipolar Grip')
+    for i,axis in enumerate('ABC'):
+        if fields[f'macro.{3+i}'].split('|')[:4]!=['Kit '+axis,'1','1',f'{145+i}:1']:
+            raise ValueError(f'M{4+i} must control bipolar Kit {axis}')
     stored=[]
     for i,spec in enumerate(params):
         present,x=fields[f'param.{i}'].split(',')
@@ -121,15 +122,21 @@ def verify_preview(m, voice, params, name, changes, regular, expected):
 
 
 def check_previous_bank(meta, authored):
-    # Zero only the new design moves. The complete files must then match
-    # the 0.8 archive, including macros, sends, pitches and preview choices.
+    # Undo the intentional 0.10 macro changes and 0.9 character edits.
+    # The complete legacy files must still match the 0.8 archive.
     digest=hashlib.sha256()
     for name in PREVIEWS[:38]:
         neutral={k:v for k,v in authored[name].items() if not k.endswith(' Knob C')}
         for preview in (1,PREVIEWS.index(name)+2):
-            digest.update(encode(meta,{**neutral,'Preview':preview}))
+            patch,tail=codec.decode_patch(encode(meta,{**neutral,'Preview':preview}))
+            assert [p['value'] for p in patch['params'][145:148]]==[1,1,1]
+            del patch['params'][145:148]
+            for i,(label,pid) in enumerate((('Slot 1 A',1),('Slot 2 A',11),('Grip',133)),3):
+                patch['macros'][i]['name']=label
+                patch['macros'][i]['modifiers'][0]['paramId']=pid
+            digest.update(codec.encode_patch(patch,tail))
     assert digest.hexdigest()=='65df8e837b056be45f552c6619a71911e2cf39872dab474437736ae2a34dfebc'
-    print('All 76 prior patches match 0.8 with the third knobs centred')
+    print('76 legacy patches match 0.8 after reverting the macros and centring the third knobs')
 
 
 def main():

@@ -18,10 +18,12 @@ def measure(m, voice, models, recipes=None):
     m.uc.ctl_flush_tb()
     m.reset_stack_watermark()
 
-    def scene(sound, count, automate=False, send=1, restrike=False, bend=False, expressive=False):
+    def scene(sound, count, automate=False, send=1, restrike=False, bend=False, expressive=False, macros=False):
         m.audio("voice_reset", [voice])
         for pid,value in enumerate((2,1,1,1,1) if expressive else (1,0,0,0,0),131):
             m.set_param([voice],pid,value)
+        for pid in (145,146,147):
+            m.set_param([voice],pid,1)
         for i in range(9):
             m.set_param([voice],94+i,send)
             m.set_param([voice],136+i,.72 if automate else 1)
@@ -45,6 +47,9 @@ def measure(m, voice, models, recipes=None):
                     if expressive:
                         m.set_param([voice],133,-1)
                         m.set_param([voice],135,.6)
+                    if macros:
+                        for pid,x in enumerate((1.125,.875,1.25),145):
+                            m.set_param([voice],pid,x)
                     for i in range(9):
                         m.set_param([voice],136+i,1.37)
                         for field,x in ((1,.72),(2,.36),(7,.65),(8,.98)):
@@ -68,6 +73,8 @@ def measure(m, voice, models, recipes=None):
             label += ' + pitch'
         if expressive:
             label += ' + expression'
+        if macros:
+            label += ' + kit macros'
         row = (label, sum(counts)//len(counts), max(counts))
         results.append(row)
         if not automate:
@@ -91,6 +98,7 @@ def measure(m, voice, models, recipes=None):
             scene(i,4,True,.5,True)
             scene(i,4,True,.5,True,True)
             scene(i,4,True,.5,True,True,True)
+            scene(i,4,True,.5,True,True,True,macros=True)
         worst = max(results[start:],key=lambda row: row[2])
         print("  CPU worst of %d automation scenes: %s mean %d max %d" %
               (len(results)-start,*worst))

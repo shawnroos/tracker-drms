@@ -24,7 +24,8 @@ constexpr Field drumRows[]={
 };
 constexpr Field masters[]={
   Field::Scale, Field::Squash, Field::Drive, Field::Saturate, Field::Volume,
-  Field::Touch, Field::Strokes, Field::Grip, Field::KnobMode, Field::Preview
+  Field::Touch, Field::Strokes, Field::Grip, Field::KnobMode, Field::Preview,
+  Field::KitA, Field::KitB, Field::KitC
 };
 
 constexpr PsynLayoutElement Row(Field field,int slot=0) {

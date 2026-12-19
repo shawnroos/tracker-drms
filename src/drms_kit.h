@@ -22,6 +22,28 @@ struct Slot {
 using Block=std::array<float,kBlockSamples>;
 using SlotBlock=std::array<Block,9>;
 
+// Tracker macros only store six modifiers. One Kit control drives nine
+// positions here, when a control changes, never inside the sample loop.
+// Keep the patch's local values separate so a sweep cannot overwrite them.
+template<float Slot::*knob>
+class KitAxis {
+  std::array<float,9> local;
+  float amount=0;
+  float Map(float base) const {
+    return base+amount*(amount<0 ? base : 1-base);
+  }
+ public:
+  KitAxis() { local.fill(.5f); }
+  void SetLocal(std::array<Slot,9>& slots,int index,float value) {
+    local[index]=value;
+    slots[index].*knob=Map(value);
+  }
+  void SetMaster(std::array<Slot,9>& slots,float value) {
+    amount=std::clamp(value,-1.f,1.f);
+    for(size_t i=0;i<local.size();++i) slots[i].*knob=Map(local[i]);
+  }
+};
+
 class Kit {
   static constexpr int fadeSamples=8*kBlockSamples;
   struct HitData {

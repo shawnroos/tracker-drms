@@ -100,6 +100,82 @@ def check_owners(m, voice, report):
                          f"recipe {sound}: independent of pre-{action} owner")
 
 
+def check_kit_macros(m, voice, report):
+    # Replay PatchImpl's additive bipolar calculation: range * amount * M / 200.
+    # Compare the resulting audio to independent direct edits of each knob.
+    for axis, name in enumerate("ABC"):
+        macro=m.metadata['macros'][3+axis]
+        [(target,amount)]=macro['modifiers']
+        spec=m.metadata['params'][target]
+        report.check([m.format_param(target,x) for x in (.5,1,1.5)]==
+                     ['-100 %','Neutral','+100 %'], f'Kit {name} display')
+        for slot,note in enumerate((60,62,64,65,67,69,71,72,55)):
+            local=(slot*10+1,slot*10+2,136+slot)[axis]
+            bias=.5 if axis==2 else 0
+            base=.25 if slot%2 else .75
+            def record():
+                m.audio('voice_reset',[voice])
+                m.note_on(voice,note,100)
+                return flatten([m.render(voice) for _ in range(18)])
+            def turn(position):
+                m.set_param([voice],target,spec['default']+
+                            position*amount*(spec['max']-spec['min'])/200)
+            m.apply_defaults([voice])
+            m.set_param([voice],134,slot%2)
+            m.set_param([voice],local,base+bias)
+            centre=record()
+            turn(-50)
+            low=record()
+            turn(50)
+            high=record()
+            turn(0)
+            restored=record()
+            m.set_param([voice],local,base/2+bias)
+            manual_low=record()
+            m.set_param([voice],local,(1+base)/2+bias)
+            manual_high=record()
+            report.check(low==manual_low and high==manual_high and centre==restored
+                         and low!=high, f'Kit {name} slot {slot+1}: relative sweep and exact return')
+    # Match a live move (including a local edit under modulation) to the
+    # same direct edits. Each block is compared, including the return trip.
+    def live(use_macros, mode, move=True):
+        m.audio('voice_reset',[voice])
+        m.apply_defaults([voice])
+        m.set_param([voice],134,mode)
+        m.set_param([voice],132,.5)
+        for note in (60,62,65,55):
+            m.note_on(voice,note,110)
+        blocks=[]
+        for block in range(24):
+            if block==2 and move:
+                if use_macros:
+                    for pid,x in enumerate((1.25,.75,1.25),145):
+                        m.set_param([voice],pid,x)
+                else:
+                    for s in (0,1,3,8):
+                        for pid,x in ((10*s+1,.75),(10*s+2,.25),(136+s,1.25)):
+                            m.set_param([voice],pid,x)
+            if block==6:
+                m.set_param([voice],1,.25 if use_macros or not move else .625)
+            if block==10 and move:
+                if use_macros:
+                    for pid in (145,146,147):
+                        m.set_param([voice],pid,1)
+                else:
+                    for s in (0,1,3,8):
+                        for pid,x in ((10*s+1,.5 if s else .25),(10*s+2,.5),(136+s,1)):
+                            m.set_param([voice],pid,x)
+            if block==16:
+                m.note_on(voice,60,110)
+            blocks.append(m.render(voice))
+        return blocks
+    for mode in (0,1):
+        sweep=live(True,mode)
+        report.check(sweep==live(False,mode) and sweep[3:6]!=live(False,mode,False)[3:6],
+                     f'Live Kit A/B/C with Touch, local edit and return in mode {mode}')
+    m.apply_defaults([voice])
+
+
 def check_third(m, voice, report):
     for slot, note in enumerate((60,62,64,65,67,69,71,72,55)):
         def hit(pid, value):
@@ -208,7 +284,7 @@ def run_drms(path, report, json_out=None):
     m = Machine(path)
     m.create_metadata()
     import drms_params
-    check_metadata(m, report, {"param_count": 145, "golden": drms_params,
+    check_metadata(m, report, {"param_count": 148, "golden": drms_params,
         "tiles": [(name, label, icon, drms_params.page(i))
                   for i,(name,label,icon) in enumerate([
                       ("1 Kick", "Kick", "kick"), ("2 Snare", "Snare", "snare"),
@@ -224,20 +300,24 @@ def run_drms(path, report, json_out=None):
     macros = m.metadata["macros"]
     report.check(set(macros) == set(range(6)) and all(
         macros[i]["modifiers"] == [(pid, 1.)]
-        for i, pid in enumerate((90, 91, 92, 1, 11, 133))), "M1-M6 only, no Velocity target")
+        for i, pid in enumerate((90, 91, 92, 145, 146, 147))), "M1-M6 only, no Velocity target")
+    report.check(all(macros[3+i]['name']=='Kit '+axis and macros[3+i]['bipolar']
+                     and m.metadata['params'][145+i]['macro_op']==0
+                     for i,axis in enumerate('ABC')), "M4–M6 are bipolar additive Kit A/B/C")
     params = firmware_params(m.metadata)
-    for version, count in (('0.1',112), ('0.2',130), ('0.3',131), ('0.4–0.7',136)):
+    for version, count in (('0.1',112), ('0.2',130), ('0.3',131), ('0.4–0.7',136), ('0.8–0.9',145)):
         for sleep in (0,1):
             old = [p["max"] for p in params[:count]] + [sleep]
             accepted, migrated, _ = firmware_deserialize(params, old, True)
             expected = old[:-1] + [p['default'] for p in params[count:]]
-            report.check(accepted and len(migrated)==146 and migrated==expected,
+            report.check(accepted and len(migrated)==149 and migrated==expected,
                          f"{version} patch, Voice Sleep {sleep}: old settings retained, missing controls neutral")
     for sleep in (0,1):
         patch = [p['default'] for p in params]
-        patch[0],patch[130],patch[135],patch[136],patch[144],patch[145] = 141,39,.75,.5,1.5,sleep
+        patch[0],patch[130],patch[135],patch[136],patch[144] = 141,39,.75,.5,1.5
+        patch[145:] = [.75,1.5,.5,sleep]
         accepted,values,notes = firmware_deserialize(params,patch,True)
-        report.check(accepted and not notes and values==patch, f'0.8 retains Voice Sleep {sleep} and new IDs')
+        report.check(accepted and not notes and values==patch, f'0.10 retains Voice Sleep {sleep} and new IDs')
     report.check([m.format_param(136,x) for x in (.5,1,1.5)]==['0 %','50 %','100 %'],
                  'third knob displays 0–100% with neutral centre')
     stored = [p["default"] for p in params[:-2]]
@@ -305,11 +385,12 @@ def run_drms(path, report, json_out=None):
     m.note_on(voice, 72, 127)
     left, right = m.render(voice)
     report.check(all(math.isfinite(x) for x in left+right) and any(right),
-                 "all 145 controls changed before one render")
+                 "all 148 controls changed before one render")
     check_expression(m, voice, report)
     check_preview(m, voice, report)
     check_pitch(m, voice, report)
     check_third(m, voice, report)
+    check_kit_macros(m, voice, report)
     check_owners(m, voice, report)
     from drms_gate import measure, LIMIT, TARGET
     results, stack = measure(m, voice, drms_params.MODELS)

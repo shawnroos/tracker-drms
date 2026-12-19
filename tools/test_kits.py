@@ -97,7 +97,7 @@ def check_editor(data):
         load(m,voice,saved)
         m.create_metadata()
         check_labels()
-        assert np.allclose(saved[:-1],[rolled[i] for i in range(145)])
+        assert np.allclose(saved[:-1],[rolled[i] for i in range(148)])
     m.destroy_voice(voice)
     print(f'Kit editor: {len(data)} label triples, random kit and reload, no plugin allocations on refresh')
 
@@ -115,8 +115,8 @@ def check_random(data):
     # Even a muted, heavily filtered source with the wrong chokes must be replaced.
     for p in range(90):
         m.patch_values[p]=params[p]['min']
-    m.patch_values.update({130:39, 91:.2, 94:.4, 132:.6, 134:1})
-    keep={p:m.patch_values[p] for p in (*range(90,112), *range(131,136))}
+    m.patch_values.update({130:39, 91:.2, 94:.4, 132:.6, 134:1, 145:.75, 146:1.125, 147:1.25})
+    keep={p:m.patch_values[p] for p in (*range(90,112), *range(131,136), *range(145,148))}
 
     def roll(seed):
         m.patch_sets.clear()

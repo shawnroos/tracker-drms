@@ -44,9 +44,15 @@ Version 0.5 added 42 sounds across all 19 categories. Try **Dead Room** for a mu
 | String | Palm Bass | The palm damps the upper harmonics before the low note. |
 | Chord | Dub Chord | Voicing brings in a seventh, then a ninth, without taking a second drum slot. |
 
+## Play the whole kit with three macros
+
+On every factory kit, **M4, M5 and M6** move the first, second and third character knobs across all nine drums. On the 808, M6 changes kick Weight, snare Rattle and clap Crowd in one gesture. Each drum starts from its own setting. Return to centre to get the original groove back.
+
+M1–M3 still control Decay Scale, Squash and Drive. [See how the macros work](INSTALL.md#kit-macros), including how to use an older saved patch.
+
 ## Play your first kit
 
-DRMS 0.9.0 requires Tracker Community Edition. It passed the [desktop checks](REPORT.md). The third knob, Kit screen, sounds and Randomize Patch still need a hardware check.
+DRMS 0.10.0 requires Tracker Community Edition. It passed the [desktop checks](REPORT.md). The third knob, Kit screen, sounds and Randomize Patch still need a hardware check.
 
 1. [Build the install ZIP](#build-on-macos).
 2. Back up your SD card. Follow the [installation guide](INSTALL.md) for your card’s `System` or `.system` folder.
@@ -92,7 +98,7 @@ MIDI notes below 60 or above 72 play slot 9 at different pitches. See the [full 
 
 1. Load the 808. Alternate soft and loud snare hits. Turn up **Voice → Touch** to bring out more wire snap on accents.
 2. Enable **Strokes**. Substitute D♯5 for a snare hit or G♯5 for a clap. The clap adds a grace note without a second voice.
-3. Turn **M6 (Grip)** from tight to loose. The hats open up and the clap spreads while the kick stays put.
+3. Turn **Voice → Grip** from tight to loose. The hats open up and the clap spreads while the kick stays put.
 
 Try **Knob Mode → Morph** for a different sweep on each sound. Turn up **Saturate** to soften peaks across the whole kit. [See the five alternate strokes and control ranges.](INSTALL.md#expression)
 
@@ -117,7 +123,7 @@ open build/audition/index.html
 
 | Output | Contents |
 |:---|:---|
-| `dist/DRMS-0.9.0.zip` | The plugin, 46 kits, 46 preview copies, installation guide and license |
+| `dist/DRMS-0.10.0.zip` | The plugin, 46 kits, 46 preview copies, installation guide and license |
 | `build/audition/index.html` | Offline listening desk with kit search, a shortlist, pitch comparisons and control sweeps |
 | `build/DRMS.psyn` | The plugin alone |
 

@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT/'build/host'
 CHANGES = {
     'kit': [
+        ('amount<0 ? base : 1-base','1-base','relative kit sweep'),
+        ('i<local.size()', 'i+1<local.size()', 'relative kit sweep'),
+        ('local[index]=value;', '', 'relative kit sweep'),
+        ('slots[index].*knob=Map(value);','slots[index].*knob=value;', 'edit local under macro'),
         ('note>=60', 'note>60', 'note 60'),
         ('note<=72', 'note<72', 'note 72'),
         ('0,0,1,1,2,3', '0,0,1,2,2,3', 'note 63'),
@@ -116,7 +120,8 @@ def main():
                (131,'default',2),(132,'default',1),(133,'min',0),
                (134,'default',1),(135,'default',1),
                (80,'invalidates_metadata',False),(1,'name','Knob A'),(12,'name','Click'),
-               (136,'name','Knob C'),(136,'min',0),(144,'default',.5)]
+               (136,'name','Knob C'),(136,'min',0),(144,'default',.5),
+               (145,'min',0),(146,'name','Kit A'),(147,'default',.5)]
     for index,key,value in changes:
         broken=copy.deepcopy(params)
         broken[index][key]=value

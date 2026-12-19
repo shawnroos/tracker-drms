@@ -25,6 +25,9 @@ template<> struct enumutil::EnumMax<polysynth::DrmsId> {
 namespace polysynth {
 class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
   drms::Instrument instrument;
+  drms::KitAxis<&drms::Slot::a> axisA;
+  drms::KitAxis<&drms::Slot::b> axisB;
+  drms::KitAxis<&drms::Slot::c> axisC;
   drms::Stereo fifo{};
   size_t cursor=drms::kBlockSamples;
   using Context=InstrumentVoiceContext;
@@ -55,7 +58,8 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
   template<size_t Id>
   void Set(float value) {
     constexpr auto spec = params::table[Id];
-    auto& p = instrument.kit.slots[spec.slot];
+    auto& slots = instrument.kit.slots;
+    auto& p = slots[spec.slot];
     switch (spec.field) {
       case Field::Preview:
         if (groove != GrooveIndex(value)) StopPreview();
@@ -67,9 +71,12 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
       case Field::KnobMode: instrument.kit.expression.morph=value>=.5f; break;
       case Field::Saturate: instrument.saturate=value; break;
       case Field::Sound: p.sound=Sound(value); break;
-      case Field::KnobA: p.a=value; break;
-      case Field::KnobB: p.b=value; break;
-      case Field::KnobC: p.c=params::ThirdAmount(value); break;
+      case Field::KnobA: axisA.SetLocal(slots,spec.slot,value); break;
+      case Field::KnobB: axisB.SetLocal(slots,spec.slot,value); break;
+      case Field::KnobC: axisC.SetLocal(slots,spec.slot,params::ThirdAmount(value)); break;
+      case Field::KitA: axisA.SetMaster(slots,params::KitAmount(value)); break;
+      case Field::KitB: axisB.SetMaster(slots,params::KitAmount(value)); break;
+      case Field::KitC: axisC.SetMaster(slots,params::KitAmount(value)); break;
       case Field::Tune: p.tune=value; break;
       case Field::PitchEnv: p.pitch_env=params::Semitones(value); break;
       case Field::PitchDecay: p.pitch_decay_ms=value; break;
@@ -103,6 +110,10 @@ class DrmsVoice final : public sdk::CustomSynthVoice<DrmsVoice,DrmsId> {
       case Field::KnobMode: return x>=.5f ? "Morph" : "Classic";
       case Field::Saturate:
       case Field::Touch: return x==0 ? "Off" : fmt::format("{:.0f} %",x*100);
+      case Field::KitA:
+      case Field::KitB:
+      case Field::KitC: return x==1 ? "Neutral" :
+          fmt::format("{}{:.0f} %",x<1?"-":"+",std::fabs(params::KitAmount(x))*100);
       case Field::Grip: return x==0 ? "Neutral" :
           fmt::format("{} {:.0f} %",x<0?"Tight":"Loose",std::fabs(x)*100);
       case Field::Scale: return fmt::format("{:.2f}x",Scale(x));

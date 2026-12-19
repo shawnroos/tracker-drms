@@ -31,6 +31,9 @@ GOLDEN_PARAMS.extend([(131, 'Strokes', 1, 2, 1), (132, 'Touch', 0, 1, 0),
 for i in range(9):
     GOLDEN_PARAMS.append((136+i, f'{i+1} Knob C', .5, 1.5, 1))
 
+for i, axis in enumerate('ABC'):
+    GOLDEN_PARAMS.append((145+i, f'Kit {axis}', .5, 1.5, 1))
+
 # Preset authoring keys are stable, even when several drums display "Tone".
 PATCH_KEYS = [row[1] for row in GOLDEN_PARAMS] + ['Voice Sleep']
 DEFAULT_AXES = [('Punch','Click'), ('Snap','Shell'), ('Noise','Tone'), ('Noise','Tone'),
@@ -42,7 +45,7 @@ SELECTORS = ['1 C5','2 D5','3 E5','4 F5','5 G5','6 A5','7 B5','8 C6','9 Pitched'
 
 def page_ids(slot):
     if slot == 9:
-        return list(range(0,90,10)) + [90,91,92,135,93,132,131,133,134,130]
+        return list(range(0,90,10)) + [90,91,92,135,93,132,131,133,134,130,145,146,147]
     p = slot*10
     return [p+1,p+2,136+slot,p+3,112+2*slot,113+2*slot,p+4,p+5,p+6,p+7,p+8,103+slot,94+slot,p+9]
 
@@ -50,7 +53,7 @@ def page_ids(slot):
 def page(slot):
     if slot == 9:
         return SELECTORS + ['Decay Scale','Squash','Drive','Saturate','Volume',
-                            'Touch','Strokes','Grip','Knob Mode','Preview']
+                            'Touch','Strokes','Grip','Knob Mode','Preview','Kit A','Kit B','Kit C']
     return [*DEFAULT_AXES[slot], DEFAULT_C[slot], 'Tune','Pitch Env','Pitch Decay','Attack','Decay',
             'Level','Pan','Filter','Drive Send','Squash Send','Chokes']
 
