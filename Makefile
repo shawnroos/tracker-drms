@@ -85,7 +85,7 @@ $(BUILD)/arm/mi/%.o: $(MI)/%.cc $(ROOT)/Makefile
 	  { echo "error: $(CXX_ARM) not found. Run ./dependencies.sh or pass TOOLCHAIN=<prefix>"; exit 1; }
 	$(CXX_ARM) $(MI_FLAGS) -c $< -o $@
 
-$(BUILD)/grooves.h: tools/make_previews.py patches/kits.py patches/themes.py
+$(BUILD)/grooves.h: tools/make_previews.py patches/kits.py patches/themes.py patches/character.py
 	@mkdir -p $(BUILD)
 	$(PYTHON) $< > $@.tmp && mv $@.tmp $@
 

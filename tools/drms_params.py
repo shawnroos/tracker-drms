@@ -19,7 +19,7 @@ for i in range(9):
     GOLDEN_PARAMS.append((113+2*i, f'{i+1} Pitch Decay', 1, 100, 12))
 
 
-GOLDEN_PARAMS.append((130, 'Preview', 1, 39, 1))
+GOLDEN_PARAMS.append((130, 'Preview', 1, 47, 1))
 
 
 GOLDEN_PARAMS.extend([(131, 'Strokes', 1, 2, 1), (132, 'Touch', 0, 1, 0),

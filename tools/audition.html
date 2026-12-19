@@ -26,7 +26,7 @@ footer button:hover{color:black}output{flex:1}progress{width:32%;accent-color:#f
 @media(max-width:520px){.library{padding-top:15px}nav.tools input{flex-basis:100%}nav{gap:5px}nav strong{width:100%}article div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}article div button{font-size:13px;padding:4px 2px}article div button[data-wav]:before{display:none}article:not(.kit) span{max-width:88px}.hit{font-size:15px}}
 .bank{margin:0 0 12px}.bank button{font-size:17px;padding:10px 20px}
 @media(max-width:550px){.bank button{font-size:14px;padding:8px}}
-.kit details{width:55%;font-size:15px}.kit summary{cursor:pointer;padding:10px 0}
+.kit a{color:inherit;font-weight:650;padding:10px 6px}.kit details{width:49%;font-size:15px}.kit summary{cursor:pointer;padding:10px 0}
 .kit p{color:#54554d;font-size:14px;padding:0 0 10px 16px}
 @media(max-width:760px){.kit details{width:100%;order:4}.kit summary{padding:0}.kit p{padding-top:8px}}
 @media(min-width:761px) and (max-height:700px){
@@ -37,8 +37,8 @@ footer button:hover{color:black}output{flex:1}progress{width:32%;accent-color:#f
 <body><div class="desk"><div class="library">
 <header><div><h1>DRMS</h1><strong>Listening desk / 142 sounds</strong></div>
 <p>Play a name to listen. Star your picks and save a shortlist. <a style="color:inherit" href="compare/index.html">Compare the third knob →</a></p></header>
-<nav class="bank" aria-label="Library"><button id="kits" aria-pressed="true">38 kits</button><button id="sounds" aria-pressed="false">142 sounds</button><button id="newOnly" aria-pressed="false">New only</button></nav>
-<p id="directions">Play a kit name to hear its groove. Expand the description for the nine slots and their pitch drops. The tempo and groove are for preview only.</p>
+<nav class="bank" aria-label="Library"><button id="kits" aria-pressed="true">46 kits</button><button id="sounds" aria-pressed="false">142 sounds</button><button id="newOnly" aria-pressed="false">New only</button></nav>
+<p id="directions">Play a kit name to hear its groove. A/B compares the third knobs on the same loop. Expand a description for the nine slots and their pitch drops.</p>
 <nav class="tools" aria-label="Browse sounds"><input type="search" aria-label="Find sounds" placeholder="Find a sound or family"><button id="stars" aria-pressed="false">★ Shortlist</button><button id="save">Save list</button><output id="count"></output></nav>
 <main><div id="kitbank"><!--kits--></div><div id="soundbank" hidden><!--list--></div></main></div></div>
 <footer><output id="status" aria-live="polite">Ready</output><progress value="0" max="1" aria-label="Playback"></progress><button id="stop">Stop · Esc</button></footer>
@@ -88,6 +88,7 @@ function bank(kits){
   stop();
   $('#kits').setAttribute('aria-pressed',kits);
   $('#sounds').setAttribute('aria-pressed',!kits);
+  $('#newOnly').textContent=kits?'New only':'Original models';
   $('#kitbank').hidden=!kits;
   $('#soundbank').hidden=kits;
   $('#directions').textContent=kits?kitGuide:'Drop alternates the original hit and a suggested pitch drop twice. The player shows the settings. Other controls play five steps from minimum to maximum.';

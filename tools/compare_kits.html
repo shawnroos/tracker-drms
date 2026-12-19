@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DRMS · {{name}}</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f2eb;color:#1b1c1a;font:16px/1.4 system-ui}
+main{max-width:740px;margin:auto;padding:clamp(16px,4vw,40px)}
+header,nav,.controls,.meta{display:flex;align-items:center;gap:10px;justify-content:space-between}
+header{border-top:6px solid;margin-bottom:16px;padding-top:8px}
+strong{font-size:32px;letter-spacing:-.08em;font-weight:950}
+a,button,select{color:inherit}button,select,nav a{font:600 16px system-ui;min-height:44px;padding:10px 14px;background:transparent;border:1px solid #7e7c73;border-radius:5px;cursor:pointer;text-decoration:none}
+select{flex:1;min-width:0}button:hover,select:hover,nav a:hover{background:#e3e0d5}
+:focus-visible{outline:3px solid #164aaa;outline-offset:2px}
+.meta,output,td:first-child,td:last-child,small{font:14px/1.4 ui-monospace,monospace}
+.meta{margin-top:24px}h1{font-size:clamp(38px,8vw,70px);margin:6px 0;line-height:1;letter-spacing:-.065em}
+p{margin:12px 0 20px}.controls button{flex:auto;font-weight:650;white-space:nowrap}
+.controls #stop{flex:0 1 auto}button[aria-pressed=true]{background:#ff692f;border-color:#1b1c1a}
+#clock{display:flex;gap:4px;margin:17px 0 8px}
+#clock i{flex:1;height:10px;background:#d8d5ca}
+#clock i:nth-child({{group}}n+1){background:#989790}
+#clock i.now{background:#e3430c}
+output{display:block;margin-bottom:26px}
+table{width:100%;border-collapse:collapse;margin-bottom:14px}
+td,th{padding:7px 4px;text-align:left;border-bottom:1px solid #c3c0b4}
+th{font-size:13px;border-block:1px solid #252522}th:last-child,td:last-child{text-align:right}
+td:last-child{font-weight:bold}small{display:block;color:#54544f}
+@media(max-width:520px){body{font-size:15px}button,select,nav a{padding:9px 8px;font-size:14px}.controls{gap:6px}label{display:none}td{font-size:14px}}
+</style>
+<main>
+<header><strong>DRMS</strong><a href="../index.html">Listening desk ↗</a></header>
+<nav aria-label="Choose a kit"><label for="kit">Kit</label><select id="kit" aria-label="Kit">{{options}}</select><a href="{{next}}">Next →</a></nav>
+<div class="meta"><span>{{family}}</span><span>{{bpm}} BPM</span></div>
+<h1>{{name}}</h1><p>{{description}}</p>
+<div class="controls">
+<button id="a" aria-pressed="false">A · All at 50%</button>
+<button id="b" aria-pressed="false">B · Preset</button>
+<button id="stop">Stop</button>
+</div>
+<div id="clock" aria-hidden="true"></div>
+<output aria-live="polite">Choose A or B to start the loop.</output>
+<table>
+<thead><tr><th>Slot</th><th>Drum</th><th>Third knob</th><th>Preset</th></tr></thead>
+<tbody>{{rows}}</tbody>
+</table>
+<small>Only these knobs change. The two stereo loops play in sync at matched energy. Press A or B to switch, Esc to stop.</small>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+$('#kit').onchange=e=>location.href=e.target.value;
+const buttons=[$('#a'),$('#b')], levels={{gains}}, statusLine=$('output');
+const cells=Array.from({length:{{steps}}},()=>$('#clock').appendChild(document.createElement('i')));
+let ctx,buffers,playing=[],active=-1,start=0,frame;
+function meter(){
+  const step=Math.floor((ctx.currentTime-start)*cells.length/playing[0].buffer.duration);
+  cells.forEach((e,i)=>e.classList.toggle('now',step%cells.length===i));
+  frame=requestAnimationFrame(meter);
+}
+function halt(){
+  cancelAnimationFrame(frame);
+  for(const src of playing)src.stop();
+  playing=[];active=-1;
+  for(const e of cells)e.classList.remove('now');
+  for(const b of buttons)b.setAttribute('aria-pressed','false');
+  statusLine.textContent='Stopped';
+}
+async function play(side){
+  active=side;
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',side===i));
+  try{
+    ctx??=new AudioContext();
+    await ctx.resume();
+    buffers??=Promise.all(['{{neutral}}','{{edited}}'].map(s=>
+      ctx.decodeAudioData(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)));
+    const audio=await buffers;
+    if(active!==side)return;
+    if(!playing.length){
+      start=ctx.currentTime+.025;
+      playing=audio.map((buffer,i)=>{
+        const src=ctx.createBufferSource();
+        src.buffer=buffer;src.loop=true;
+        src.mix=ctx.createGain();src.mix.gain.value=side===i?levels[i]:0;
+        src.connect(src.mix).connect(ctx.destination);
+        src.start(start);
+        return src;
+      });
+      meter();
+    }else{
+      const now=ctx.currentTime;
+      playing.forEach((src,i)=>{
+        const gain=src.mix.gain;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(gain.value,now);
+        gain.linearRampToValueAtTime(side===i?levels[i]:0,now+.015);
+      });
+    }
+    statusLine.textContent=side?'B · Preset settings':'A · Third knobs centred';
+  }catch(error){halt();statusLine.textContent='Audio unavailable. Reload to retry.'}
+}
+buttons.forEach((b,i)=>b.onclick=()=>play(i));
+$('#stop').onclick=halt;
+window.onpagehide=halt;
+document.onkeyup=e=>{
+  if(e.key==='Escape')halt();
+  if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||e.target===$('#kit'))return;
+  if(e.key.toLowerCase()==='a')play(0);
+  if(e.key.toLowerCase()==='b')play(1);
+};
+</script>
+</html>

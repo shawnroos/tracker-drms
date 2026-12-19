@@ -1,4 +1,5 @@
 """Encode with the host codec, decode with Tracker CE, play the decoded parameters."""
+import hashlib
 import subprocess
 import sys
 import wave
@@ -13,7 +14,7 @@ from psyn_emu import Machine, firmware_deserialize, firmware_params
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'patches'))
-from kits import KITS, PREVIEWS, SHOWCASE, steps
+from kits import KITS, PREVIEWS, SHOWCASE, melody, steps
 from pitch import pitch_settings
 
 BUILD = ROOT/'build'
@@ -70,17 +71,17 @@ def load(m, voice, values):
         m.set_param([voice],pid,x)
 
 
-def pattern(m, voice, values, name):
+def pattern(m, voice, values, name, folder=BUILD):
     load(m,voice,values)
     # Each cell is a sixteenth note. Quantise the absolute clock, not
     # the interval, so fractional blocks don't accumulate across the bar.
     bpm=SHOWCASE[name][2]
     keys=(60,62,64,65,67,69,71,72)
-    melody=iter((48,53,55,59,55,53,48,50,52,55,57,59,57,55,52,50))
+    phrase=melody(name)
     blocks=[]
     for step,slots in enumerate(steps(name)):
         for slot in slots:
-            note=next(melody) if slot==9 else keys[slot-1]
+            note=next(phrase) if slot==9 else keys[slot-1]
             velocity=90 if slot==3 else 114
             m.note_on(voice,note,velocity)
         end=round((step+1)*44100*15/(128*bpm))
@@ -91,10 +92,11 @@ def pattern(m, voice, values, name):
     failures = m.violations + m.forbidden_calls
     if not .01<peak<1 or failures:
         raise ValueError((name,peak,failures[:2]))
-    print(f'{name}: {len(values)} params, ARM pattern peak {peak:.3f}')
+    if folder==BUILD:
+        print(f'{name}: {len(values)} params, ARM pattern peak {peak:.3f}')
     # Avoid a click at the end of the audition clip.
     audio[-441:]*=np.linspace(1,0,441)[:,None]
-    with wave.open(str(BUILD/(name+'.wav')),'wb') as wav:
+    with wave.open(str(folder/(name+'.wav')),'wb') as wav:
         wav.setparams((2,2,44100,0,'NONE',''))
         wav.writeframes((audio*32767).astype('<i2').tobytes())
     return blocks
@@ -118,17 +120,33 @@ def verify_preview(m, voice, params, name, changes, regular, expected):
     assert not m.violations and not m.forbidden_calls
 
 
+def check_previous_bank(meta, authored):
+    # Zero only the new design moves. The complete files must then match
+    # the 0.8 archive, including macros, sends, pitches and preview choices.
+    digest=hashlib.sha256()
+    for name in PREVIEWS[:38]:
+        neutral={k:v for k,v in authored[name].items() if not k.endswith(' Knob C')}
+        for preview in (1,PREVIEWS.index(name)+2):
+            digest.update(encode(meta,{**neutral,'Preview':preview}))
+    assert digest.hexdigest()=='65df8e837b056be45f552c6619a71911e2cf39872dab474437736ae2a34dfebc'
+    print('All 76 prior patches match 0.8 with the third knobs centred')
+
+
 def main():
     (OUT/'Previews').mkdir(parents=True,exist_ok=True)
     m=Machine(str(BUILD/'DRMS.psyn'))
     m.create_metadata()
     params=firmware_params(m.metadata)
     names={row[0]:i for i,row in enumerate(rows())}
+    authored={}
+    neutral_dir=BUILD/'neutral'
+    neutral_dir.mkdir(exist_ok=True)
     for name,(sounds,overrides) in KITS.items():
         assert len(sounds)==(0 if name=='808' else 9)
         changes={f'{i} Sound':names[s] for i,s in enumerate(sounds,1)}
         changes.update(pitch_settings(name, sounds))
         changes.update(overrides)
+        authored[name]=changes
         data=encode(m.metadata,changes)
         dest=OUT/(name+'.patch')
         dest.write_bytes(data)
@@ -138,7 +156,16 @@ def main():
         voice=m.create_voice(0)
         reference = pattern(m,voice,values,name)
         verify_preview(m,voice,params,name,changes,values,reference)
+        if name!='808':
+            neutral=values.copy()
+            neutral[136:145]=[1.]*9
+            before=pattern(m,voice,neutral,name,neutral_dir)
+            a,b=np.asarray(before),np.asarray(reference)
+            ratio=np.linalg.norm(b)/np.linalg.norm(a)
+            if abs(20*np.log10(ratio))>1 or np.linalg.norm(b/ratio-a)<.1*np.linalg.norm(a):
+                raise ValueError(f'{name}: excessive level shift or negligible change from centre')
         m.destroy_voice(voice)
+    check_previous_bank(m.metadata,authored)
     print(f'{len(KITS)} ARM previews match manual gallery playback sample for sample')
     bad=BUILD/'bad.patch'
     for blob in (data[:5], encode(m.metadata,{'1 Sound':1234})):

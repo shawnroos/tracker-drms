@@ -1,4 +1,6 @@
 """Sanity checks for the bank and its audition arrangements."""
+import hashlib
+import json
 from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -175,15 +177,62 @@ def check_random(data):
     print('257 distinct random kits, full catalogue coverage, kick/snare roles and saved attacks verified')
 
 
+def check_character(data):
+    # Listen for colour rather than extra gain. Isolate each edit at the
+    # authored knob positions, tuning, local decay and pitch envelope.
+    ids={row[0]:i for i,row in enumerate(data)}
+    from kits import PHRASES
+    changes=[]
+    gestures=set()
+    for morph in (False,True):
+        with Renderer(morph) as renderer:
+            for name,(deck,mix) in KITS.items():
+                if bool(mix.get('Knob Mode'))!=morph:
+                    continue
+                settings={**pitch_settings(name,deck),**mix}
+                for slot,sound in enumerate(deck,1):
+                    def get(key,default=.5):
+                        return settings.get(f'{slot} {key}',default)
+                    c=get('Knob C',1)-.5
+                    if c==.5:
+                        continue
+                    def hit(value):
+                        return renderer.hit(ids[sound],get('Knob A'),get('Knob B'),get('Tune',0),
+                                            get('Decay'),(get('Pitch Env',1)-1)*12,get('Pitch Decay',12),c=value)
+                    a,b=hit(.5),hit(c)
+                    db=20*np.log10(np.linalg.norm(b)/np.linalg.norm(a))
+                    assert abs(db)<3 and not np.array_equal(a,b),(name,sound,c,db)
+                    changes.append(db)
+                    if name in PHRASES:
+                        gestures.add(data[ids[sound]][5])
+    assert gestures=={row[5] for row in data}, 'Hybrids must cover all third controls'
+    print(f'{len(changes)} character edits: isolated energy {min(changes):+.2f} to {max(changes):+.2f} dB')
+
+
+def check_bank():
+    from kits import PREVIEWS, SHOWCASE
+    assert len(KITS)==46, f'expected 46 kits, found {len(KITS)}'
+    old=[[name,KITS[name][0],SHOWCASE[name][2:]] for name in PREVIEWS[:38]]
+    assert hashlib.sha256(json.dumps(old).encode()).hexdigest()==(
+        'e3bd4598c7096f99522f479d95bef5dacbed5a50d964505e545587cc299112d0'
+    ), '0.8 preview IDs, lineups, tempos or rhythms changed'
+    assert KITS['808']==([],{}), '808 must equal Init'
+    for name in PREVIEWS[1:]:
+        values=[x for key,x in KITS[name][1].items() if key.endswith(' Knob C')]
+        assert len(values)>=(5 if name in PREVIEWS[38:] else 2),name
+        assert all(.5<=x<=1.5 and x!=1 for x in values), name
+
+
 def test():
-    assert len(KITS)==38, f'expected 38 kits, found {len(KITS)}'
+    check_bank()
     from kits import SHOWCASE, steps
     data=rows()
+    check_character(data)
     check_editor(data)
     check_random(data)
     catalogue=[r[0] for r in data]
     assert set(SHOWCASE)==set(KITS)
-    assert len(set(k.lower() for k in KITS))==38
+    assert len(set(k.lower() for k in KITS))==46
     decks={}
     patterns=set()
     for name,(sounds,settings) in KITS.items():
@@ -199,8 +248,14 @@ def test():
         if name not in ('808','909','606','Metal','Texture'):
             assert len(settings)>=6 and groove not in patterns,name
             patterns.add(groove)
-    legacy = {s for kit,deck in decks.items() if SHOWCASE[kit][0]!='DRMS instruments' for s in deck}
-    originals = {s for kit,deck in decks.items() if SHOWCASE[kit][0]=='DRMS instruments' for s in deck}
+    from kits import PREVIEWS, PHRASES
+    legacy = {s for kit in PREVIEWS[:32] for s in decks[kit]}
+    originals = {s for kit in PREVIEWS[32:38] for s in decks[kit]}
+    assert set(PHRASES)==set(PREVIEWS[38:])
+    for name,notes in PHRASES.items():
+        assert len(notes)==sum(9 in cell for cell in steps(name)), name
+        assert all(0<n<60 or 72<n<128 for n in notes), name
+        assert set(decks[name]) & legacy and set(decks[name]) & originals, name
     assert legacy==set(catalogue[:100]) and originals==set(catalogue[100:])
     check_pitch(catalogue,decks)
     for a,b in combinations(decks,2):

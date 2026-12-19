@@ -285,7 +285,9 @@ def run_drms(path, report, json_out=None):
     report.check(m.format_param(0,100)=='Felt Kick' and
                  m.format_param(0,128)=='Stick Tip' and
                  m.format_param(0,141)=='Cold Steps' and axes[-1]=='50 %' and
-                 m.format_param(130,39)=='Tin Spring', 'expanded sound and preview IDs')
+                 m.format_param(130,39)=='Tin Spring' and
+                 m.format_param(130,40)=='Hand to Hand' and
+                 m.format_param(130,47)=='Brake Dust', 'expanded sound and preview IDs')
     report.check(set(axes)=={'50 %'} and m.format_param(2,1)=='100 %' and
                  m.format_param(3, .5).endswith("st"), "named controls show the percentage only")
     bad = [s for s in labels if not s or len(s)>23 or "plaits" in s.lower() or "mutable" in s.lower()]

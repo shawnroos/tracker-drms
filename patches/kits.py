@@ -1,5 +1,6 @@
 """Slot order follows the eight white keys, then pitched slot 9."""
 from themes import THEMES
+from character import settings as character_settings
 
 KITS = {
     '808': ([], {}),
@@ -34,6 +35,10 @@ for name,(deck,mix,group,description,bpm,rhythm) in THEMES.items():
     SHOWCASE[name]=(group,description,bpm,rhythm)
 
 
+KITS = {name: (deck, {**mix, **character_settings(name, deck)})
+        for name,(deck,mix) in KITS.items()}
+
+
 # Stored Preview values start at 2. Append only, regardless of folder sorting.
 PREVIEWS = (
     '808', '909', '606', 'Metal', 'Texture', 'Basement', 'Acid Rain', 'Half Step',
@@ -42,7 +47,26 @@ PREVIEWS = (
     'Foundry', 'Switchyard', 'Junk Drawer', 'Clock Shop', 'Blacksmith', 'Pressure Hull',
     'Save Point', 'Dial Up', 'Moon Pool', 'Snow Globe', 'Ghost Choir', 'Solar Flare',
     'Dead Room', 'Loose Change', 'Palm Reader', 'Night Ferry', 'Glass House', 'Tin Spring',
+    'Hand to Hand', 'Below Deck', 'Top Floor', 'Dry River',
+    'Filament', 'Pocket Sand', 'Short Wave', 'Brake Dust',
 )
+
+# One note per occurrence of slot 9. Avoid the fixed drum keys (60–72).
+DEFAULT_PHRASE = (48,53,55,59,55,53,48,50,52,55,57,59,57,55,52,50)
+PHRASES = {
+    'Hand to Hand': (53, 58, 53),
+    'Below Deck': (48, 46, 43),
+    'Top Floor': (53, 53, 58, 55),
+    'Dry River': (52, 59, 55, 50),
+    'Filament': (57, 52, 55, 50),
+    'Pocket Sand': (55, 55, 58, 53, 55),
+    'Short Wave': (52, 55, 50),
+    'Brake Dust': (48, 51),
+}
+
+
+def melody(name):
+    return iter(PHRASES.get(name, DEFAULT_PHRASE))
 
 
 def steps(name):

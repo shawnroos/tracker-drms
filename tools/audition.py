@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from catalogue import Renderer, TYPES, features, rows
 from compare_character import build as build_comparison
+from compare_kits import build as build_kits, page_name
 from make_patches import BUILD, KITS, ROOT, SHOWCASE
 from pitch import DROPS, kit_drop
 
@@ -37,7 +38,7 @@ def slot_label(kit, number, sound):
 def verify(folder):
     page=(folder/'index.html').read_text()
     assert page.count('<article ')==142+len(KITS)
-    assert len(KITS)==38
+    assert len(KITS)==46
     expected=[f'{i}-{tag}.wav' for i in range(142) for tag in ('hit','a','b','c','decay','tune','drop')]
     for file in expected+[name+'.wav' for name in KITS]:
         assert f'data-wav="{file}"' in page, file
@@ -63,10 +64,12 @@ def main():
             previous=family
         shutil.copyfile(BUILD/(name+'.wav'),OUT/(name+'.wav'))
         slots=' · '.join(slot_label(name,i,sound) for i,sound in enumerate(deck or [r[0] for r in data[:9]],1))
-        new_kit=family=='DRMS instruments'
+        new_kit=family=='Hybrids'
+        compare=(f'<a href="kits/{page_name(name)}" aria-label="Compare {name}">A/B</a>'
+                 if name!='808' else '')
         demos.append(f'<article class="kit" data-new="{int(new_kit)}" data-name="Kit: {name}">'
                      f'<button class="hit" data-wav="{name}.wav">{name}</button>'
-                     f'<span>{bpm} BPM</span><details><summary>{escape(description)}</summary>'
+                     f'<span>{bpm} BPM</span>{compare}<details><summary>{escape(description)}</summary>'
                      f'<p>{escape(slots)}</p></details>'
                      f'<button class="pick" aria-pressed="false" aria-label="Shortlist {name} kit">☆</button></article>')
     demos.append('</section>')
@@ -102,6 +105,7 @@ def main():
     template=Path(__file__).with_name('audition.html').read_text()
     (OUT/'index.html').write_text(template.replace('<!--kits-->',''.join(demos)).replace('<!--list-->',''.join(sections)))
     build_comparison(OUT/'compare')
+    build_kits(OUT/'kits',data)
     verify(OUT)
     print(7*len(data)+len(KITS),'audio clips verified:',OUT/'index.html')
 

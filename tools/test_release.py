@@ -13,7 +13,7 @@ VERSION = (ROOT/'VERSION').read_text().strip()
 NAME = f'DRMS-{VERSION}.zip'
 SYNTH = 'System/Synths/DRMS.psyn'
 PATCHES = 'System/Synths/Patches/DRMS/'
-EXPECTED_KITS = 38
+EXPECTED_KITS = 46
 
 
 def validate(path):
@@ -40,6 +40,8 @@ def test(path):
         with ZipFile(path) as z:
             docs = z.read('INSTALL.md').decode()
             content = {name:z.read(name) for name in z.namelist()}
+        if f'{2*EXPECTED_KITS} supplied .patch files' not in docs:
+            raise ValueError('uninstall count does not match the bank')
         commands = re.findall(r'^unzip .*$',docs,re.M)
         if len(commands)!=2:
             raise ValueError('expected install and update commands')

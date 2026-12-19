@@ -1,4 +1,4 @@
-# DRMS 0.8.0 · Tracker+ and Tracker Mini
+# DRMS 0.9.0 · Tracker+ and Tracker Mini
 
 **Desktop-tested candidate for Tracker Community Edition 1.1.1.** Not yet tested on hardware or approved by ear. No firmware changes or samples are required. Back up the card, power down the Tracker and start at low volume.
 
@@ -22,7 +22,7 @@ Open **Edit Patch → Voice**. The grid still calls this tile **Voice** so Track
 
 ## Third knob
 
-At **50%** the third knob leaves the hit unchanged, even when you edit the first two knobs. All 38 factory kits start there. Try these settings on a repeating note:
+At **50%** the third knob leaves the hit unchanged, even when you edit the first two knobs. The 808 and Init start there. The other 45 kits use selected third knobs. To hear a kit without those edits, return the third knob to 50% on each drum. Try these settings on a repeating note:
 
 | Sound | Third knob | What changes |
 |---|---|---|
@@ -86,7 +86,7 @@ Each stroke uses the same slot, sends and chokes as the white key below it. If s
 
 Touch, Grip, Knob Mode and Strokes take effect on the next hit. The three knobs respond during playback. Turn them before the next hit to hear the full change. A finished attack cannot change, and the clap count and cowbell envelope are set at the strike. Saturate also responds during a hit.
 
-Older patches keep their drum settings, preview choice and macro assignments. The third knob starts at 50% on all nine slots. **Voice Sleep resets to On** when loading a pre-0.8 patch. Turn it off again if needed. Save under a new name: earlier versions cannot read the new knob settings.
+Saved 0.8 patches keep their three knob settings, preview choice, macros and Voice Sleep. Patches from before 0.8 keep their drum settings, preview choice and macros, with all nine third knobs at 50%. **Voice Sleep resets to On** when loading a pre-0.8 patch. Turn it off again if needed. Save under a new name: versions before 0.8 cannot read third-knob settings, and 0.8 cannot play the eight new previews.
 
 ## Install
 
@@ -96,12 +96,12 @@ Check the SD card's root before copying. CE uses **System** first and falls back
 
 ```sh
 CARD=/Volumes/TRACKER
-unzip -n DRMS-0.8.0.zip 'System/*' -d "$CARD"
+unzip -n DRMS-0.9.0.zip 'System/*' -d "$CARD"
 ```
 
 - **Hidden .system only:** Extract the zip on your computer, not on the card. Copy `System/Synths/DRMS.psyn` to `.system/Synths/` and the contents of `System/Synths/Patches/DRMS/`, including its Previews subfolder, to `.system/Synths/Patches/DRMS/`. **Do not create System**: it would hide the files CE already uses.
 
-Eject the card, insert it and start the Tracker. Select DRMS as a synth engine. Init Patch is the 808. There are 38 factory patches. Try 808, 909, 606, Metal and Texture first, or start with a theme:
+Eject the card, insert it and start the Tracker. Select DRMS as a synth engine. Init Patch is the 808. There are 46 factory patches. Try 808, 909, 606, Metal and Texture first, or start with a theme:
 
 | Collection | Kits |
 |---|---|
@@ -111,12 +111,30 @@ Eject the card, insert it and start the Tracker. Select DRMS as a synth engine. 
 | Machine shop | Foundry, Switchyard, Junk Drawer, Clock Shop, Blacksmith, Pressure Hull |
 | Imaginary places | Save Point, Dial Up, Moon Pool, Snow Globe, Ghost Choir, Solar Flare |
 | DRMS instruments | Dead Room, Loose Change, Palm Reader, Night Ferry, Glass House, Tin Spring |
+| Hybrids | Hand to Hand, Below Deck, Top Floor, Dry River, Filament, Pocket Sand, Short Wave, Brake Dust |
 
-There are also 38 audition copies in the Previews folder. If another plugin already uses type 701, remove that conflict before installing.
+There are also 46 audition copies in the Previews folder. If another plugin already uses type 701, remove that conflict before installing.
+
+## Try the Hybrids
+
+Hold Preview on each kit in the Previews folder. Load its regular copy to play it yourself.
+
+| Kit | BPM | Listen for |
+|---|---:|---|
+| Hand to Hand | 102 | A single Palm clap at 10% Crowd on the left. Bleachers answers at 98% on the right. |
+| Below Deck | 70 | Subway at 91% Weight under a descending Cold Steps strum. |
+| Top Floor | 128 | A bright coin hat between offbeat Sun Porch chords. Strum at 94% starts on the low note. |
+| Dry River | 98 | A hard Wood Block, short Agogo ring and slack Gut String in a 12-step phrase. |
+| Filament | 88 | Spring Wire at 93% Tension, with a bowed glass on one side and a rough bell on the other. |
+| Pocket Sand | 91 | A dense Sand Tube beside sparse Anklets and a muted bass. |
+| Short Wave | 114 | Contrast Huh at 12% Accent with Yah at 91%. |
+| Brake Dust | 162 | A tight wire rattle leaves room for bright rivets between snare hits. |
+
+The previous 37 non-808 kits keep their sounds and rhythms. Try Roller for a shorter wire buzz or Night Ferry for a rolled chord. The 808 has not changed.
 
 ## Try the new instruments
 
-The 42 new sounds follow Bass Chop in every Sound menu. All six new kits use them exclusively. Touch is already active in these kits.
+The 42 new sounds follow Bass Chop in every Sound menu. The six DRMS instruments kits use them exclusively. Touch is already active in these kits.
 
 - **Dead Room:** On the snare, raise Cloth to damp the shell, then turn Wires up. Play the bass below C5.
 - **Loose Change:** Hold a steady pattern and turn Travel on slot 8 to separate the two clicks.
@@ -149,10 +167,10 @@ The Kit screen also holds Decay Scale, Saturate, Volume, the expression controls
 
 ## Update or remove
 
-Back up your patches. An update replaces the 38 factory files and their 38 preview copies, so rename personal versions first. On a **System** card only, with CARD set as above:
+Back up your patches. An update replaces the 46 factory files and their 46 preview copies, so rename personal versions first. On a **System** card only, with CARD set as above:
 
 ```sh
-unzip -o DRMS-0.8.0.zip 'System/*' -d "$CARD"
+unzip -o DRMS-0.9.0.zip 'System/*' -d "$CARD"
 ```
 
-On a hidden card repeat the manual copy, replacing only the matching files. To uninstall, back up projects and patches that rely on DRMS, then remove only DRMS.psyn and the 64 supplied .patch files from the active synth directory. Leave your own patches and other engines alone.
+On a hidden card repeat the manual copy, replacing only the matching files. To uninstall, back up projects and patches that rely on DRMS, then remove only DRMS.psyn and the 92 supplied .patch files from the active synth directory. Leave your own patches and other engines alone.

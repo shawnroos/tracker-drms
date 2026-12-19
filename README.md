@@ -17,15 +17,23 @@ The grid above shows the 808 groove. Each groove plays twice in the demo. The au
 | 0:18 | **Ghost Choir** | 82 | Four synthetic voices trading phrases |
 | 0:24 | **Save Point** | 150 | A laser kick and an arcade melody |
 
-Choose from **142 sounds and 38 kits**. Put any sound in any slot. Give slot 9 a voice, a bell or a pluck to play a melody alongside the drums.
+Choose from **142 sounds and 46 kits**. Put any sound in any slot. Give slot 9 a voice, a bell or a pluck to play a melody alongside the drums.
 
-## Six new sound sources
+## Eight hybrid kits
 
-[**Hear just the six new kits · MP3, 28 seconds**](assets/drms-originals.mp3?raw=true)
+[**Hear all eight · MP3, 37 seconds**](assets/drms-hybrids.mp3?raw=true)
 
-Dead Room (0:00), Loose Change (0:05), Palm Reader (0:09), Night Ferry (0:14), Glass House (0:20) and Tin Spring (0:24). Each groove plays twice, with levels matched for comparison.
+**Hand to Hand** puts a single clap on the left and a crowd on the right. **Below Deck** pairs a heavy sub kick with descending chords. **Top Floor** rolls its chords the other way. [Try all eight](INSTALL.md#try-the-hybrids).
 
-Version 0.5 adds 42 sounds across all 19 categories. Try **Dead Room** for a muffled snare and a picked bass, or **Night Ferry** for a minor chord over a spring and a hiss. [Try all six kits](INSTALL.md#try-the-new-instruments) or select **New only** in the listening desk.
+Version 0.9 also adjusts the third knobs on 37 familiar kits. Their sounds, grooves and other controls stay the same. The 808 is still identical to Init. After building, open `build/audition/kits/index.html` to switch between neutral and edited versions on the same beat.
+
+## Six sound sources
+
+[**Hear the six DRMS instruments kits · MP3, 28 seconds**](assets/drms-originals.mp3?raw=true)
+
+Dead Room (0:00), Loose Change (0:05), Palm Reader (0:09), Night Ferry (0:14), Glass House (0:20) and Tin Spring (0:24). Each groove plays twice, with levels matched for comparison. This recording and the opening demo use the kits before the 0.9 edits.
+
+Version 0.5 added 42 sounds across all 19 categories. Try **Dead Room** for a muffled snare and a picked bass, or **Night Ferry** for a minor chord over a spring and a hiss. [Try all six kits](INSTALL.md#try-the-new-instruments) or search for **DRMS instruments** in the listening desk.
 
 | Source | Try | What to listen for |
 |---|---|---|
@@ -38,7 +46,7 @@ Version 0.5 adds 42 sounds across all 19 categories. Try **Dead Room** for a muf
 
 ## Play your first kit
 
-DRMS 0.8.0 requires Tracker Community Edition. It passed the [desktop checks](REPORT.md). The third knob, Kit screen, sounds and Randomize Patch still need a hardware check.
+DRMS 0.9.0 requires Tracker Community Edition. It passed the [desktop checks](REPORT.md). The third knob, Kit screen, sounds and Randomize Patch still need a hardware check.
 
 1. [Build the install ZIP](#build-on-macos).
 2. Back up your SD card. Follow the [installation guide](INSTALL.md) for your card’s `System` or `.system` folder.
@@ -109,7 +117,7 @@ open build/audition/index.html
 
 | Output | Contents |
 |:---|:---|
-| `dist/DRMS-0.8.0.zip` | The plugin, 38 kits, 38 preview copies, installation guide and license |
+| `dist/DRMS-0.9.0.zip` | The plugin, 46 kits, 46 preview copies, installation guide and license |
 | `build/audition/index.html` | Offline listening desk with kit search, a shortlist, pitch comparisons and control sweeps |
 | `build/DRMS.psyn` | The plugin alone |
 

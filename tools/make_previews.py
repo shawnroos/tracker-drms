@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'patches'))
-from kits import KITS, PREVIEWS, SHOWCASE, steps
+from kits import KITS, PREVIEWS, SHOWCASE, melody, steps
 
 
 def generate():
@@ -17,11 +17,11 @@ def generate():
     for name in PREVIEWS:
         bpm = SHOWCASE[name][2]
         cells = steps(name)
-        melody = iter((48,53,55,59,55,53,48,50,52,55,57,59,57,55,52,50))
+        phrase = melody(name)
         keys = (60,62,64,65,67,69,71,72)
         print('  {', json.dumps(name), ',', len(cells), ', {')
         for i, cell in enumerate(cells):
-            notes = [next(melody) if slot==9 else keys[slot-1] for slot in cell]
+            notes = [next(phrase) if slot==9 else keys[slot-1] for slot in cell]
             block = round(i*44100*15/(128*bpm))
             print('    {', block, ', {', ','.join(map(str, notes)), '} },')
         print('  } },')

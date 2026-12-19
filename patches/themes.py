@@ -187,3 +187,52 @@ kit('Tin Spring','A concert tom and a stretched wire cut through bright suspende
     '139 8 3 16 25 3 48 7 13 6 39 4 23 59 8 37',
     'Suitcase|Field Drum|Coin Hat|Jingle Hat|Suspended|Concert Tom|Cold Steps|Hoop Knock|Spring Wire',
     .32,.41,.46,{'Saturate':.25,'Knob Mode':1,'Touch':.55,'6 Knob A':.71,'7 Level':.59,'9 Level':.62})
+
+collection='Hybrids'
+kit('Hand to Hand','One dry palm on the left, a whole crowd answering on the right.',102,
+    '13 6 8 39 25 3 16 8 13 7 69 4 28 9 35 6',
+    'Suitcase|Piccolo|Stick Tip|Six Open|Palm|Low Conga|Finger Snap|Bleachers|Heel Toe',
+    .17,.27,.43,{'Touch':.51,'5 Pan':-.52,'8 Pan':.52,'5 Knob A':.18,'8 Knob A':.75,
+                 '8 Level':.57,'2 Knob A':.66,'7 Level':.71,'9 Knob B':.72})
+
+kit('Below Deck','A heavy sub pulse and a high-to-low chord roll in the gaps.',70,
+    '13 6 49 8 3 7 16 3 125 8 49 6 13 5 37 9',
+    'Subway|Wire Snare|Dust Hat|Chain Splash|Tile Room|Spring Drop|Oh|Bubble|Cold Steps',
+    .23,.49,.56,{'Squash 1':0,'Saturate':.32,'1 Decay':.61,'4 Level':.42,'6 Level':.52,
+                 '7 Filter':.33,'9 Knob A':.83,'9 Knob B':.56,'9 Level':.72,'Drive 9':.18})
+
+kit('Top Floor','Low-to-high major stabs on the offbeat, with a skipping coin hat.',128,
+    '13 3 49 6 125 38 49 3 17 6 49 8 123 5 49 6',
+    'Nine Punch|Tea Towel|Coin Hat|Loose Pedal|Snap Back|Sand Tube|Bell & Bow|Cross Stick|Sun Porch',
+    .26,.5,.45,{'Squash 1':.1,'Touch':.44,'3 Knob A':.71,'3 Level':.72,'5 Level':.55,
+                '7 Level':.52,'9 Knob A':.79,'9 Knob B':.63,'9 Decay':.62,'9 Level':.79})
+
+kit('Dry River','A hard block cuts across a loose gut string in groups of three.',98,
+    '19 3 68 24 6 39 15 38 79 2 49 6',
+    'Felt Kick|Field Drum|Seed Pod|Cabasa|Knuckle|Clay Pot|Agogo|Wood Block|Gut String',
+    .08,.18,.5,{'3 Chokes':0,'4 Chokes':0,'Touch':.63,'2 Knob B':.23,'6 Knob A':.68,
+                '7 Level':.44,'8 Decay':.18,'8 Level':.7,'9 Knob A':.24,'9 Knob B':.34})
+
+kit('Filament','A thin wire melody between a bowed glass and a rough FM bell.',88,
+    '19 3 6 48 23 9 17 6 39 5 8 4 27 6 39 8',
+    'Big Skin|Brush|Glass Hat|Steam|Finger Snap|Bowed Glass|Temple Bell|Hoop Knock|Spring Wire',
+    .12,.25,.51,{'Knob Mode':1,'3 Level':.49,'4 Level':.54,'6 Pan':-.56,'7 Pan':.55,
+                 '6 Knob A':.72,'7 Knob B':.32,'7 Level':.46,'9 Knob A':.37,'9 Knob B':.29})
+
+kit('Pocket Sand','Dense sand moves against sparse ankle bells over a muted bass figure.',91,
+    '139 3 8 6 25 49 13 7 39 18 36 9 23 4 59 6',
+    'Paper Kick|Tea Towel|Sand Tube|Anklets|Knuckle|Egg|Dry Dome|Plywood|Palm Bass',
+    .24,.33,.48,{'Touch':.56,'Saturate':.29,'1 Knob B':.21,'2 Knob A':.8,'3 Level':.61,
+                 '3 Knob B':.73,'4 Knob A':.34,'7 Level':.42,'9 Knob B':.66,'9 Decay':.72})
+
+kit('Short Wave','Two clipped syllables trade places over a broken minor chord.',114,
+    '13 5 39 6 28 4 17 3 16 39 5 8 23 7 49 6',
+    'Laser Kick|Analog Snare|Stick Tip|Chiff|Huh|Yah|Glitch|Latch|Dub Chord',
+    .32,.39,.43,{'Knob Mode':1,'5 Pan':-.42,'6 Pan':.46,'5 Knob A':.25,'6 Knob A':.7,
+                 '5 Level':.7,'6 Level':.64,'7 Level':.5,'8 Knob A':.82,'9 Knob A':.73})
+
+kit('Brake Dust','Fast machine breaks with a short snare and a spray of bright rivets.',162,
+    '13 8 36 1 25 3 47 39 18 6 13 4 2 89 37 6',
+    'Warehouse|Tin Snare|Jingle Hat|Nine Open|Double Slap|Zip Tie|Rivet Crash|Latch|Bass Chop',
+    .64,.57,.35,{'Drive 1':.38,'Squash 1':.14,'2 Knob A':.8,'2 Decay':.41,'3 Level':.67,
+                 '6 Knob A':.68,'6 Level':.52,'7 Level':.48,'8 Knob A':.71,'9 Filter':.35})
