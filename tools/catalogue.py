@@ -181,6 +181,11 @@ def test(morph=False):
     if errors:
         raise SystemExit('\n'.join(errors))
     assert len(set(row[0] for row in data))==len(data)==142
+    # A saved Sound number selects a specific row, not just a family.
+    published = ''.join('\t'.join(row)+'\n' for row in data[:142])
+    assert hashlib.sha256(published.encode()).hexdigest() == (
+        '512439d883c6708c5f6d31d38e344f8c86b6a971679b9207f84f85558d42505e'
+    ), '0.10 sound IDs, models or control labels changed'
     original = ''.join('\t'.join(row[:5])+'\n' for row in data[:100])
     assert hashlib.sha256(original.encode()).hexdigest() == (
         '8298baa1096c5fc2e8abe970d2f52004c4186e4a63f2bfed8f41d7a035f2f807'

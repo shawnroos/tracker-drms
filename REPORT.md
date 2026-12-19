@@ -1,4 +1,4 @@
-# DRMS 0.10.0 · Desktop verification
+# DRMS 0.10.1 · Desktop verification
 
 **Not tested on a Tracker. No listening approval yet.** This is an installable candidate for Tracker CE, not a hardware certification. All timings below are estimates for one plugin instance. No other synths were running.
 
@@ -8,14 +8,14 @@ Tracker CE revision `24e7d401c815c6336936ddaae8dbd4f7a5e30388`, GNU Arm Embedded
 
 | Item | Bytes |
 |---|---:|
-| File, including 128-byte header and 1,001 relocation words | 321,532 |
-| Code | 182,664 |
-| Read-only data | 134,624 |
+| File, including 128-byte header and 1,009 relocation words | 323,612 |
+| Code | 184,696 |
+| Read-only data | 134,640 |
 | Initialised data | 112 |
-| Loaded image | 317,400 |
+| Loaded image | 319,448 |
 | BSS | 704 |
-| Arena with metadata and voice alive | 432,768 |
-| Peak arena, out of 1,966,080 | 433,184 (22.0%) |
+| Arena with metadata and voice alive | 434,688 |
+| Peak arena, out of 1,966,080 | 435,104 (22.1%) |
 | Audio stack high-water, limit 8,192 | 1,560 |
 
 The image exceeds the largest factory example. Instead of using that example as an arbitrary ceiling, the loader check enforces the 25% arena budget, and the emulator checks actual peak use. Seven additional math symbols were checked against the sibling MACRO.elf. The static check accepts the SDK's aligned operator new and rejects surviving libc allocation functions. The emulator checks for audio-time allocation and host API violations.
@@ -26,25 +26,40 @@ The emulator counts MIDI, parameter callbacks and rendering together in each 128
 
 | Source | One mean | One max | Four mean | Four max |
 |---|---:|---:|---:|---:|
-| Analog kick | 91,169 | 98,218 | 216,247 | 233,212 |
-| Analog snare | 96,668 | 105,643 | 235,072 | 254,909 |
-| Square hat | 86,683 | 95,079 | 195,613 | 212,919 |
-| Clap | 78,611 | 87,350 | 165,387 | 183,875 |
-| Cowbell | 85,458 | 93,965 | 191,427 | 210,094 |
-| Ring-modulated cymbal | 102,374 | 111,632 | 258,275 | 279,046 |
-| Wood block | 127,369 | 137,179 | 358,386 | 378,210 |
-| FM | 121,234 | 130,538 | 333,780 | 354,331 |
-| Vocal | 118,942 | 128,493 | 325,153 | 344,866 |
-| Membrane · Felt Kick | 84,742 | 93,604 | 190,615 | 209,080 |
-| Particles · Seed Pod | 83,613 | 92,372 | 183,789 | 201,543 |
-| Metal · Bell & Bow | 90,002 | 98,801 | 209,083 | 227,885 |
-| Contact · Finger Snap | 86,669 | 95,234 | 196,179 | 214,275 |
-| String · Palm Bass | 90,408 | 99,345 | 213,183 | 232,440 |
-| Chord · Dub Chord | 89,020 | 97,721 | 206,683 | 224,790 |
+| Analog kick | 89,238 | 95,971 | 209,714 | 226,458 |
+| Analog snare | 94,716 | 103,374 | 228,453 | 248,067 |
+| Square hat | 84,741 | 92,821 | 189,037 | 206,121 |
+| Clap | 76,713 | 85,139 | 159,001 | 177,297 |
+| Cowbell | 83,567 | 91,753 | 185,050 | 203,480 |
+| Ring-modulated cymbal | 100,443 | 109,385 | 251,745 | 272,312 |
+| Wood block | 125,591 | 135,173 | 352,457 | 372,120 |
+| FM | 120,711 | 129,732 | 332,880 | 353,341 |
+| Vocal | 118,420 | 127,687 | 324,254 | 343,876 |
+| Membrane · Felt Kick | 84,209 | 92,787 | 189,673 | 208,046 |
+| Particles · Seed Pod | 83,080 | 91,555 | 182,846 | 200,509 |
+| Metal · Bell & Bow | 89,469 | 97,984 | 208,140 | 226,851 |
+| Contact · Finger Snap | 86,135 | 94,417 | 195,236 | 213,241 |
+| String · Palm Bass | 89,875 | 98,528 | 212,240 | 231,406 |
+| Chord · Dub Chord | 88,487 | 96,904 | 205,741 | 223,756 |
 
-A further 852 scenes cover all 142 recipes. Three bursts fill nine slot filter histories. The next busy block moves all three knobs, pan and filter on every slot, plus master Squash. Each recipe runs with full sends, half sends, half sends with four more simultaneous note-ons, and the same busy scene with all nine pitch envelopes at +48 st / 100 ms. The fifth scene adds Touch, alternate strokes, Morph and changes to Grip and Saturate. The sixth also moves Kit A, B and C in that block. The busiest pitch scene without expression took 429,304 instructions. Rivet Crash led the six original models at 288,892. Wood Block hit the overall peak of **432,757** with expression and all three Kit controls moving. Starting the 808 preview and rendering its first block took 106,264 instructions.
+The emulator runs eight automation scenes per sound, **1,136 scenes** in total. Each scene fills nine filter histories before changing all three knobs, pan, filter and Squash in one block. The first two use full and half sends. Each additional scene adds one load: four note-ons, nine pitch drops, expression, Kit A/B/C, the remaining macros, then all nine levels and both sets of sends.
 
-At two cycles per instruction the peak is 865,514 cycles, 49.7% of 1,741,497. The regression target is 50% (435,374.25 instructions), below the 60% ceiling (522,449.1). No model needed a concurrency cap. Setting DRMS_TEST_LIMIT to 10 made the emulator exit 1. The estimate does not simulate cache misses, other instruments or device scheduling. See `build/emu.json` after a build.
+Wood Block reached **433,331 instructions** with all controls in the last scene moving. Rivet Crash led the six original models at 294,861. The pitch scene peaked at 423,034. Starting the 808 preview and rendering its first block took 103,107 instructions.
+
+At two cycles per instruction the peak is 866,662 cycles, 49.8% of 1,741,497. The regression target is 50% (435,374.25 instructions), below the 60% ceiling (522,449.1). No model needed a concurrency cap. Setting DRMS_TEST_LIMIT to 10 made the emulator exit 1. The estimate does not simulate cache misses, other instruments or device scheduling. See `build/emu.json` after a build.
+
+## 0.10.1 review and regression checks
+
+| Test | 0.10.0 | 0.10.1 |
+|---|---:|---:|
+| Missing main strikes in 54 clap flams | 17 | 0 |
+| Wood Block, six macros moving (instructions) | 436,801 | 427,498 |
+| Same block plus nine levels and 18 sends | 442,634 | 433,331 |
+
+- A quiet grace note sometimes ended the lane before the main clap at 28 ms. The generator now keeps the lane active until it sends the last burst. The 54 cases cover six claps, three Crowd positions and velocities 10, 72 and 127. The other 37 flams matched the old ARM output exactly.
+- The mixer now calculates one Drive curve for all nine sends. Sources with internal decay skip the extra amplitude decay calculation. Compared with 0.10.0, the largest absolute difference was below 0.00000004 full scale across 142 default attacks and 284 live sweeps.
+- Of 1,360 gallery WAVs, 1,345 matched 0.10.0 byte for byte. In 15 kit recordings, 18 samples differed by one 16-bit count each. All 92 kit and preview patches matched exactly.
+- The compiler rejects unsupported character mappings and conflicting uses of the exciter slot. Compatibility tests pin the order of all 142 sounds and 46 previews. The release test compares all 92 patch files against the 0.10.0 bank.
 
 ## What was checked
 
@@ -60,20 +75,20 @@ At two cycles per instruction the peak is 865,514 cycles, 49.7% of 1,741,497. Th
 - Native tests compare all three knobs against Classic on every recipe, including exact centre equality. Other checks cover the clap grace stroke, queued hits, live knobs, saturation after summing, symmetry, smoothing and bypass. The ARM checks cover all five chromatic strokes, the preview kick and Grip on selected drums.
 - The Kit page keeps the short name Voice so the firmware adds Voice Sleep at ID 148. All nine selectors are on this page. Each Sound write invalidates metadata. Tracker CE reads the drum labels on section entry, not on every wheel turn. The plugin writes layout descriptors directly to avoid temporary allocations on each refresh. The emulator checks all 142 triples of names, the field IDs of every row, the two sends on each drum, randomization and a saved kit after switching back to defaults. This tests the data the editor receives, not the physical display.
 - Kit A, B and C occupy IDs 145–147. Each macro uses one bipolar modifier at full depth. Tracker stores at most six modifiers per macro, so DRMS applies the change to all nine drums. It keeps local settings separate from current positions. The ARM test replays CE’s additive macro math and compares both directions with direct edits on all 27 slot/axis pairs. A second check moves all three during four simultaneous hits, edits a local knob and returns to neutral in Classic and Morph. These tests check the plugin callbacks, not the physical controller.
-- In a local archive comparison, all 92 kit and preview files matched 0.9 byte for byte after removing the three appended controls and restoring the prior M4–M6 assignments. All 1,360 gallery WAVs matched 0.9 without modification. The parameter migration replay covered 588 archived patches from 0.1 through 0.9 with both prior Sleep values.
+- In the 0.10.0 archive comparison, all 92 kit and preview files matched 0.9 byte for byte after removing the three appended controls and restoring the prior M4–M6 assignments. All 1,360 gallery WAVs matched 0.9 without modification. The parameter migration replay covered 588 archived patches from 0.1 through 0.9 with both prior Sleep values.
 - The previous Sleep position at 145 maps to Kit A. On (1) is neutral. Off (0) falls outside the 0.5–1.5 range and the firmware restores the same neutral default. Pre-0.10 patches therefore load with all three kit offsets neutral and Voice Sleep On. The firmware reads older macro assignments from the patch instead of replacing them with the new defaults.
 - IDs 136–144 hold the third knobs. The stored range is 0.5–1.5. At ID 136, the old Voice Sleep value 1 is the new centre. CE resets 0 to the same default because it is out of range. The firmware nanopb decoder and desktop replay of CE’s range checks covered 420 archived patches from 0.1 through 0.7 with both Sleep values. The prior plugin parameters survived and Voice Sleep returned to On.
 - At 50% C, all 852 native hits (142 sounds × three A/B pairs × two modes) matched 0.7 sample for sample. At velocity 90 the first 70 ARM blocks matched exactly for 137 of 142 default hits. The largest absolute difference was 0.00001737 full scale. Of the 890 prior WAVs, 888 matched byte for byte. Glass House differed by one 16-bit count on two samples and Tin Spring on one sample.
 - The third movement must leave a residual of at least 0.045 after projecting its energy-normalized, time-resolved spectrum change onto the A/B changes. This rejects gain-only differences and linear combinations. In each mode, four A/B corners and two intermediate pairs must retain measurable movement on both sides of centre. These measurements do not guarantee perceptually independent controls. A clean source snapshot with the pinned dependencies reproduced the ARM binary byte for byte.
 - Randomize Patch now selects all nine sounds. The ARM test starts from muted, filtered slots and an enabled preview. Across 257 distinct rolls it checks the role of each slot, nine unique sounds per kit, coverage of all 142 sounds, normal hat chokes, preview bypass and unchanged master settings. Each kick and snare selection gets an audio check. An encoded random patch goes through the firmware decoder and reproduces both attacks exactly.
-- Tracker CE disables audio interrupts while it invokes Randomize Patch and delivers the parameter batch. The SDK C++ adapter temporarily allocated 320 bytes in this callback, including on the 0.4 engine. DRMS now uses the host's C parameter writer for this callback alone. The emulator checks the callback with the audio-path restrictions enabled and verifies all 118 writes. On 0.10, the plugin took 124,021 instructions for seed 1234 including nine editor rebuilds and delivery of all 148 plugin parameters. This excludes the firmware’s own work, including rebuilding its vectors and strings.
+- Tracker CE disables audio interrupts while it invokes Randomize Patch and delivers the parameter batch. The SDK C++ adapter temporarily allocated 320 bytes in this callback, including on the 0.4 engine. DRMS now uses the host's C parameter writer for this callback alone. The emulator checks the callback with the audio-path restrictions enabled and verifies all 118 writes. On 0.10.1, the plugin took 126,658 instructions for seed 1234 including nine editor rebuilds and delivery of all 148 plugin parameters. This excludes the firmware’s own work, including rebuilding its vectors and strings.
 - Preview uses ID 130. With it off, MIDI 60 still plays a kick. With it on, only MIDI 60 enters the SDK held-note stack. Tracker routes release through `handlesNote`, so ignoring the stack for this key would lose button-up. ARM tests cover unrelated releases, disabling or changing the groove, reset, velocity zero, retrigger and one-pass completion. The default 808 groove starts with kick and hat; after an early release its output matches those two hits alone.
 - The eight Hybrids use all 15 third-knob behaviours. Each has a distinct pitched phrase. The 37 revised kits have 178 character edits, the eight new kits have 49 and the 808 has none. At the authored A/B, pitch and local decay settings, isolated hits changed by −2.98 to +2.29 dB in the native renderer. Whole stereo grooves changed by −0.62 to +0.43 dB before energy matching. Neither measurement estimates perceived loudness.
 - With the previous macro layout restored and the third knobs centred, all 76 prior patch files match the 0.8 archive byte for byte. All 38 prior groove renders match the 0.8 PCM samples at those settings. The prior Preview values are unchanged. The new grooves use values 40–47. In 0.9, the first 70 ARM blocks of all 142 default hits at velocity 90 matched 0.8 exactly. The firmware replay covered 496 archived patches through 0.8 with both Voice Sleep values. It also preserved a custom spread of nine third-knob values and both Sleep choices in the 0.8 layout.
 - The 46 preview patches differ from their normal versions only at ID 130. For every kit, the ARM preview triggered by a single MIDI 60 at velocity 100 matched the manually sequenced gallery performance sample for sample before the gallery fade. For the historical 0.5 comparison, all 632 earlier gallery WAVs and 64 factory patches matched 0.4 byte for byte.
 - The firmware nanopb decoder reads all 46 kits and 46 preview copies. The 808 equals Init, and all 422 factory reference patches round-trip byte for byte. Truncated and out-of-range controls fail. The loudest demo peaks at 0.493 (Top Floor). The original ARM test patterns peak at 0.315 (808), 0.433 (909), 0.281 (606), 0.380 (Metal) and 0.420 (Texture).
 - The listening desk has 1,040 verified WAVs plus 320 equal-energy comparisons across 16 sounds and 45 stereo kit A/B pages. Browser checks covered playback time advancing, the New only filter (8 kits), Original models (42 sounds), switching A/B without restarting the loop, model search, Escape and the 390 px layout. The release test checks the manifest, compares every archived byte, exercises install/update against a mock System card, runs the archived plugin and rejects five invalid bundles. Hidden .system installation is manual.
-- The mutation harness rebuilds 57 separate host defects in scratch directories and corrupts 18 independent metadata fields. The native randomizer test reached all 120 kick/snare pairs across 65,536 seeds. Every roll put a kick on C5 and a snare on D5. Its five mutations replace the kick or snare, freeze the seed, remove the pitch drops or let Preview intercept C5. Compilation errors and unexpected test failures do not count. During development it found an ineffective recipe-selection assertion; the test now compares the actual snare samples.
+- The mutation harness rebuilds 58 separate host defects in scratch directories and corrupts 18 independent metadata fields. The native randomizer test reached all 120 kick/snare pairs across 65,536 seeds. Every roll put a kick on C5 and a snare on D5. Its five mutations replace the kick or snare, freeze the seed, remove the pitch drops or let Preview intercept C5. Compilation errors and unexpected test failures do not count. During development it found an ineffective recipe-selection assertion; the test now compares the actual snare samples.
 
 ## Differences from the plan
 

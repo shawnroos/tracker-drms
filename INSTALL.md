@@ -1,4 +1,4 @@
-# DRMS 0.10.0 · Tracker+ and Tracker Mini
+# DRMS 0.10.1 · Tracker+ and Tracker Mini
 
 **Desktop-tested candidate for Tracker Community Edition 1.1.1.** Not yet tested on hardware or approved by ear. No firmware changes or samples are required. Back up the card, power down the Tracker and start at low volume.
 
@@ -115,7 +115,7 @@ Check the SD card's root before copying. CE uses **System** first and falls back
 
 ```sh
 CARD=/Volumes/TRACKER
-unzip -n DRMS-0.10.0.zip 'System/*' -d "$CARD"
+unzip -n DRMS-0.10.1.zip 'System/*' -d "$CARD"
 ```
 
 - **Hidden .system only:** Extract the zip on your computer, not on the card. Copy `System/Synths/DRMS.psyn` to `.system/Synths/` and the contents of `System/Synths/Patches/DRMS/`, including its Previews subfolder, to `.system/Synths/Patches/DRMS/`. **Do not create System**: it would hide the files CE already uses.
@@ -189,7 +189,7 @@ The Kit screen also holds Decay Scale, Saturate, Volume, the expression controls
 Back up your patches. An update replaces the 46 factory files and their 46 preview copies, so rename personal versions first. On a **System** card only, with CARD set as above:
 
 ```sh
-unzip -o DRMS-0.10.0.zip 'System/*' -d "$CARD"
+unzip -o DRMS-0.10.1.zip 'System/*' -d "$CARD"
 ```
 
 On a hidden card repeat the manual copy, replacing only the matching files. To uninstall, back up projects and patches that rely on DRMS, then remove only DRMS.psyn and the 92 supplied .patch files from the active synth directory. Leave your own patches and other engines alone.

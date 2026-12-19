@@ -46,10 +46,11 @@ inline void Morph(const Recipe& r,float a,float b,float* v) {
   }
   if (r.kind==SourceKind::kVoice) {
     // Do not detune a bell when the player turns up its FM index.
-    if (r.type==T::kVocal) {
+    const auto model=static_cast<VoiceModel>(r.model);
+    if (model==VoiceModel::Speech) {
       add(kVoiceTimbre,Path(a,.19f,.03f,.07f,.22f));
       add(kVoiceMorph,Path(b,-.08f,-.06f,.025f,.11f));
-    } else if (r.model==seed::WoodBlock.model) {
+    } else if (model==VoiceModel::Modal) {
       add(kVoiceTimbre,Path(a,-.25f,-.06f,.16f,.05f));
       add(kVoiceHarmonics,Path(b,.08f,-.02f,.04f,.17f));
     } else {

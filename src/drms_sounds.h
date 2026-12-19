@@ -24,7 +24,7 @@ namespace drms {
 
 enum class SourceKind : uint8_t {
   kDrum,       // a Plaits drum class called directly
-  kVoice,      // plaits::Voice, any of its 24 engines
+  kVoice,      // supported plaits::Voice engines, indexed by VoiceModel
   kGenerator,  // the clap or cowbell generator in drms_gen.h
   kOriginal,   // DRMS models in drms_original.h
 };
@@ -40,6 +40,7 @@ enum class DrumModel : uint8_t {
 
 enum class Original : uint8_t { Membrane, Particles, Metal, Contact, String, Chord };
 enum class GenModel : uint8_t { kClap, kCowbell };
+enum class VoiceModel : uint8_t { FM=10, Speech=15, Modal=20 };
 
 // What an icon shows. Appended to as the catalogue grows.
 enum class SoundType : uint8_t {
@@ -142,7 +143,7 @@ struct Recipe {
   char name[kMaxSoundName + 1];
   SoundType type;
   SourceKind kind;
-  uint8_t model;       // DrumModel, plaits engine index (0..23) or GenModel
+  uint8_t model;       // DrumModel, VoiceModel, GenModel or Original, selected by kind
   float home_pitch;    // MIDI note the sound is tuned to at Tune 0
 
   float base[kNumValues];
@@ -164,6 +165,10 @@ struct Recipe {
   float decay_max;
   float decay_curve;
   int8_t decay_target;
+
+  constexpr bool IsClapGenerator() const {
+    return kind==SourceKind::kGenerator && model==static_cast<uint8_t>(GenModel::kClap);
+  }
 };
 
 constexpr bool kAmpEnvelopeDecay(const Recipe& r) { return r.decay_target < 0; }
@@ -271,7 +276,7 @@ inline constexpr Recipe BronzeCymbal{"Bronze Cymbal", SoundType::kCymbal, Source
      DRMS_KNOB("Tone", KnobTarget{val::kDrumTone, 0.3f, 0.9f, 1.0f}),
      12.0f, 12.0f, 0.0f, 10.0f, 2.0f, 0.55f, 0.96f, 1.0f, val::kDrumDecay};
 
-inline constexpr Recipe RimShot{"Rim Shot", SoundType::kRim, SourceKind::kVoice, 10, 76.0f,
+inline constexpr Recipe RimShot{"Rim Shot", SoundType::kRim, SourceKind::kVoice, static_cast<uint8_t>(VoiceModel::FM), 76.0f,
      {0.3f, 0.5f, 0.3f, 0.6f, 0.4f, 0.0f, 0.5f, 0.5f},
      DRMS_KNOB("Ratio", KnobTarget{val::kVoiceHarmonics, 0.1f, 0.7f, 1.0f}),
      DRMS_KNOB("Index", KnobTarget{val::kVoiceTimbre, 0.2f, 0.8f, 1.0f},
@@ -285,13 +290,13 @@ inline constexpr Recipe FloorTom{"Floor Tom", SoundType::kTom, SourceKind::kDrum
      DRMS_KNOB("Tone", KnobTarget{val::kDrumTone, 0.1f, 0.7f, 1.0f}),
      12.0f, 12.0f, 0.0f, 20.0f, 2.0f, 0.15f, 0.8f, 1.0f, val::kDrumDecay};
 
-inline constexpr Recipe WoodBlock{"Wood Block", SoundType::kRim, SourceKind::kVoice, 20, 60.0f,
+inline constexpr Recipe WoodBlock{"Wood Block", SoundType::kRim, SourceKind::kVoice, static_cast<uint8_t>(VoiceModel::Modal), 60.0f,
      {0.35f, 0.6f, 0.4f, 0.0f, 0.0f, 0.0f, 0.5f, 0.5f},
      DRMS_KNOB("Struct", KnobTarget{val::kVoiceHarmonics, 0.1f, 0.9f, 1.0f}),
      DRMS_KNOB("Bright", KnobTarget{val::kVoiceTimbre, 0.2f, 0.9f, 1.0f}),
      12.0f, 12.0f, 0.0f, 30.0f, 2.0f, 0.02f, 0.5f, 1.0f, val::kVoiceMorph};
 
-inline constexpr Recipe FmZap{"FM Zap", SoundType::kZap, SourceKind::kVoice, 10, 48.0f,
+inline constexpr Recipe FmZap{"FM Zap", SoundType::kZap, SourceKind::kVoice, static_cast<uint8_t>(VoiceModel::FM), 48.0f,
      {0.3f, 0.5f, 0.3f, 0.6f, 0.4f, 0.0f, 0.5f, 0.5f},
      DRMS_KNOB("Ratio", KnobTarget{val::kVoiceHarmonics, 0.1f, 0.7f, 1.0f}),
      DRMS_KNOB("Index", KnobTarget{val::kVoiceTimbre, 0.2f, 0.8f, 1.0f},
@@ -354,7 +359,7 @@ constexpr Recipe Tone(const char* name,T type,float pitch,float ms,
 
 constexpr Recipe Vowel(const char* name,float pitch,float length,float bank,float bend) {
   Recipe r=Variation(seed::FmZap,name,T::kVocal,pitch,length,1,1);
-  r.model=15;
+  r.model=static_cast<uint8_t>(VoiceModel::Speech);
   r.base[val::kVoiceHarmonics]=bank;
   r.base[val::kVoicePitchEnv]=bend;
   r.knob_a=Knob{"Mouth",{{val::kVoiceMorph,.04f,.96f,1}}};

@@ -1,6 +1,6 @@
 ![DRMS percussion synth for Tracker+ and Tracker Mini. The grid shows the 16 steps of the 808 groove.](assets/drms.png)
 
-# DRMS 0.10.0
+# DRMS 0.10.1
 
 DRMS is a drum synth for **Polyend Tracker+ and Tracker Mini** with [Tracker Community Edition](https://github.com/polyend/tracker-ce). It synthesizes every hit on the device. One Tracker voice plays up to four hits at once.
 
@@ -72,7 +72,7 @@ These six sources add 42 sounds. Try **Dead Room** for a muffled snare and a pic
 
 ## Play your first kit
 
-DRMS 0.10.0 passed the [desktop checks](REPORT.md). Hardware testing of the new controls is still pending.
+DRMS 0.10.1 passed the [desktop checks](REPORT.md). Hardware testing of the new controls is still pending.
 
 1. [Build the install ZIP](#build-on-macos).
 2. Back up your SD card. Follow the [installation guide](INSTALL.md#install) for your card’s `System` or `.system` folder.
@@ -145,7 +145,7 @@ open build/audition/index.html
 
 | Output | Contents |
 |:---|:---|
-| `dist/DRMS-0.10.0.zip` | The plugin, 46 kits, 46 preview copies, installation guide and license |
+| `dist/DRMS-0.10.1.zip` | The plugin, 46 kits, 46 preview copies, installation guide and license |
 | `build/audition/index.html` | Offline listening desk with kit search, a shortlist, pitch comparisons and control sweeps |
 | `build/DRMS.psyn` | The plugin alone |
 

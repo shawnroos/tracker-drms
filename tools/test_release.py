@@ -1,4 +1,5 @@
 """Check the exact archive and exercise the documented install on mock cards."""
+import hashlib
 import re
 import shlex
 import subprocess
@@ -40,6 +41,11 @@ def test(path):
         with ZipFile(path) as z:
             docs = z.read('INSTALL.md').decode()
             content = {name:z.read(name) for name in z.namelist()}
+        # 0.10.1 is a DSP fix. Pin all 92 payloads, not just the first
+        # 38 lineups or a comparison against the same build directory.
+        bank = b''.join(content[k] for k in sorted(content) if k.endswith('.patch'))
+        if hashlib.sha256(bank).hexdigest() != '0f5494baecd51dd467cbc2839eaf89b276ae64f6be8d71188b7f32d39ae522b8':
+            raise ValueError('factory patches differ from the 0.10.0 archive')
         if f'{2*EXPECTED_KITS} supplied .patch files' not in docs:
             raise ValueError('uninstall count does not match the bank')
         commands = re.findall(r'^unzip .*$',docs,re.M)

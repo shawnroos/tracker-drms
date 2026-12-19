@@ -16,23 +16,32 @@ constexpr int kExciter = kVoiceMorphEnv;
 
 enum class Character {
   Weight, Hollow, Rattle, Metal, Crowd, Ring, Feedback, Accent, Mallet,
-  Shell, Tension, Fill, Alloy, Surface, Strum
+  Shell, Tension, Fill, Alloy, Surface, Strum, Unsupported
 };
 
 constexpr Character Third(const Recipe& r) {
   using C=Character;
   switch (r.kind) {
     case SourceKind::kDrum:
-      if (r.type==SoundType::kKick) return C::Weight;
-      if (r.type==SoundType::kSnare) return C::Rattle;
-      if (r.model==static_cast<int>(DrumModel::kAnalogBass)) return C::Hollow;
-      return C::Metal;
+      switch (static_cast<DrumModel>(r.model)) {
+        case DrumModel::kAnalogBass: return r.type==SoundType::kKick ? C::Weight : C::Hollow;
+        case DrumModel::kAnalogSnare: return C::Rattle;
+        case DrumModel::kHatSquare: case DrumModel::kHatRingMod: return C::Metal;
+        default: return C::Unsupported;
+      }
     case SourceKind::kGenerator:
-      return r.type==SoundType::kClap ? C::Crowd : C::Ring;
+      switch (static_cast<GenModel>(r.model)) {
+        case GenModel::kClap: return C::Crowd;
+        case GenModel::kCowbell: return C::Ring;
+      }
+      break;
     case SourceKind::kVoice:
-      if (r.type==SoundType::kVocal) return C::Accent;
-      if (r.model==seed::WoodBlock.model) return C::Mallet;
-      return C::Feedback;
+      switch (static_cast<VoiceModel>(r.model)) {
+        case VoiceModel::Speech: return C::Accent;
+        case VoiceModel::Modal: return C::Mallet;
+        case VoiceModel::FM: return C::Feedback;
+      }
+      break;
     case SourceKind::kOriginal:
       switch (static_cast<Original>(r.model)) {
         case Original::Membrane: return r.type==SoundType::kKick ? C::Shell : C::Tension;
@@ -43,12 +52,27 @@ constexpr Character Third(const Recipe& r) {
         case Original::Chord: return C::Strum;
       }
   }
-  return C::Surface;
+  return C::Unsupported;
 }
+
+// Do not let new models inherit another model's value-slot assignments.
+// Only speech owns the morph envelope; FM and Modal repurpose it.
+static_assert([] {
+  for (const auto& r:kRecipes) {
+    if (Third(r)==Character::Unsupported) return false;
+    if (r.kind!=SourceKind::kVoice || Third(r)==Character::Accent) continue;
+    if (r.base[val::kExciter]!=0 || r.decay_target==val::kExciter) return false;
+    for (const Knob* knob:{&r.knob_a,&r.knob_b})
+      for (const auto& target:knob->target)
+        if (target.value==val::kExciter) return false;
+  }
+  return true;
+}(), "Missing third control or overlapping exciter slot");
 
 constexpr const char* ThirdName(const Recipe& r) {
   constexpr const char* names[]={"Weight","Hollow","Rattle","Metal","Crowd","Ring",
-    "Feedback","Accent","Mallet","Shell","Tension","Fill","Alloy","Surface","Strum"};
+    "Feedback","Accent","Mallet","Shell","Tension","Fill","Alloy","Surface","Strum","Unsupported"};
+  static_assert(std::size(names)==static_cast<int>(Character::Unsupported)+1);
   return names[static_cast<int>(Third(r))];
 }
 
@@ -61,8 +85,8 @@ inline void Characterize(const Recipe& r,float c,bool morph,float* v) {
   const float x=morph ? Path(c,-1,-.62f,.36f,1) : 2*c-1;
   const float y=morph ? Path(c,-1,-.23f,.71f,1) : x;
   switch (Third(r)) {
-    case C::Weight: v[kBody]=x; break;
-    case C::Hollow: v[kBody]=x; break;
+    case C::Unsupported: break; // rejected for every catalogue entry above
+    case C::Weight: case C::Hollow: v[kBody]=x; break;
     case C::Rattle:
       v[kRattle]=x;
       // With the wires completely muted, pick up a little sympathetic buzz.

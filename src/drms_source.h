@@ -82,14 +82,23 @@ class AmpEnvelope {
     level_ = 1.0f;
     decay_ = decays ? DecayPerSample(decay_ms) : 1.0f;
   }
-  // The gain for the next sample.
-  float Tick() {
-    fade_ = std::min(1.0f, fade_ + fade_step_);
-    const float g = fade_ * level_;
-    if (hold_>0) --hold_;
-    else level_ *= decay_;
-    if (decays_ && level_ < kClosedLevel) level_ = 0.0f;
-    return g;
+  // Most sources already decay internally. Once the attack ends they
+  // only need the strike gain, not a second envelope per sample.
+  void Apply(float* out, float gain) {
+    if (!decays_) {
+      for (size_t i=0; i<kBlockSamples; ++i) {
+        fade_ = std::min(1.0f, fade_ + fade_step_);
+        out[i] *= fade_ * gain;
+      }
+      return;
+    }
+    for (size_t i=0; i<kBlockSamples; ++i) {
+      fade_ = std::min(1.0f, fade_ + fade_step_);
+      out[i] *= fade_ * level_ * gain;
+      if (hold_>0) --hold_;
+      else level_ *= decay_;
+      if (level_ < kClosedLevel) level_ = 0.0f;
+    }
   }
   bool finished() const { return decays_ && level_ == 0.0f; }
 
@@ -277,7 +286,7 @@ class VoiceSource {
     patch_.morph = v[val::kVoiceMorph];
     patch_.frequency_modulation_amount = v[val::kVoicePitchEnv];
     patch_.timbre_modulation_amount = v[val::kVoiceTimbreEnv];
-    const bool speech = patch_.engine==15;
+    const bool speech = patch_.engine==static_cast<int>(VoiceModel::Speech);
     patch_.morph_modulation_amount = speech ? v[val::kVoiceMorphEnv] : 0.f;
     patch_.decay = v[val::kVoiceLpgDecay];
     patch_.lpg_colour = v[val::kVoiceLpgColour];
@@ -422,7 +431,7 @@ class Engine {
           generator_bent_ = pitch > 0;
           UpdateGenerator(pitch);
         }
-        if (recipe_->model == static_cast<uint8_t>(GenModel::kClap)) {
+        if (recipe_->IsClapGenerator()) {
           clap_.Render(out, n);
         } else {
           cowbell_.Render(out, n);
@@ -439,8 +448,8 @@ class Engine {
       if (magnitude > .8f)
         out[i] = __builtin_copysignf(1.f - .04f / (magnitude-.6f),raw);
       peak = std::max(peak, magnitude);
-      out[i] *= envelope_.Tick() * gain_;
     }
+    envelope_.Apply(out,gain_);
     ++age_blocks_;
     if (recipe_->kind != SourceKind::kVoice) peak *= gain_;
     silent_blocks_ = peak < kSilenceLevel ? silent_blocks_ + 1 : 0;
@@ -472,14 +481,17 @@ class Engine {
   bool Finished() const {
     if (recipe_->kind == SourceKind::kVoice && decay_slot_ >= 0) return voice_.OwnDecayFinished(silent_blocks_);
     if (kAmpEnvelopeDecay(*recipe_)) return envelope_.finished();
-    return age_blocks_ > kStartBlocks && silent_blocks_ >= kSilentBlocks;
+    if (age_blocks_ <= kStartBlocks || silent_blocks_ < kSilentBlocks) return false;
+    // A flam can be quiet for longer than the silence window. Only the
+    // generator knows whether a main strike or another hand is still due.
+    return !recipe_->IsClapGenerator() || !clap_.HasPendingBurst();
   }
 
   // The generator values that can change while a sound plays.
   void UpdateGenerator(float pitch) {
     const float ratio = pitch > 0 ? pitch_ratio_ * stmlib::SemitonesToRatio(pitch) : pitch_ratio_;
     const float* v = values_;
-    if (recipe_->model == static_cast<uint8_t>(GenModel::kClap)) {
+    if (recipe_->IsClapGenerator()) {
       clap_.Update(v[val::kClapFreq] * ratio, v[val::kClapQ], v[val::kClapSpacing]);
     } else {
       cowbell_.Update(v[val::kCowbellFreqA] * ratio, v[val::kCowbellFreqB] * ratio,
@@ -492,7 +504,7 @@ class Engine {
     pitch_ratio_ = ratio;
     generator_bent_ = false;
     const float* v = values_;
-    if (r.model == static_cast<uint8_t>(GenModel::kClap)) {
+    if (r.IsClapGenerator()) {
       clap_.Strike(v[val::kClapFreq] * ratio, v[val::kClapQ], v[val::kClapSpacing],
                    v[val::kClapTail], static_cast<int>(v[val::kClapBursts] + 0.5f),
                    v[val::kClapBurstDecay], v[val::kClapTailLevel], flam);

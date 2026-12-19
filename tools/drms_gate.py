@@ -1,4 +1,5 @@
 """Measure complete audio blocks, including MIDI and parameter callbacks."""
+from enum import IntEnum
 from unicorn import UC_HOOK_BLOCK
 from psyn_abi import ARENA_SIZE
 
@@ -6,6 +7,19 @@ CYCLES = 1741497
 LIMIT = CYCLES * .60 / 2
 TARGET = CYCLES * .50 / 2
 BURSTS = {0: (45,), 2: (60,62,64,65), 4: (67,69,71,72)}
+
+
+class Stress(IntEnum):
+    # Each scene adds one load to the previous scene.
+    STATIC = 0
+    FULL_SEND = 1
+    PARALLEL = 2
+    MIDI = 3
+    PITCH = 4
+    EXPRESSION = 5
+    KIT_AXES = 6
+    ALL_MACROS = 7
+    MIXER = 8
 
 
 def measure(m, voice, models, recipes=None):
@@ -18,14 +32,21 @@ def measure(m, voice, models, recipes=None):
     m.uc.ctl_flush_tb()
     m.reset_stack_watermark()
 
-    def scene(sound, count, automate=False, send=1, restrike=False, bend=False, expressive=False, macros=False):
+    def scene(sound, count, stress=Stress.STATIC):
+        automate = stress != Stress.STATIC
+        send = .5 if stress >= Stress.PARALLEL else 1
+        expressive = stress >= Stress.EXPRESSION
+        bend = stress >= Stress.PITCH
         m.audio("voice_reset", [voice])
         for pid,value in enumerate((2,1,1,1,1) if expressive else (1,0,0,0,0),131):
             m.set_param([voice],pid,value)
+        m.set_param([voice],90,.5)
         for pid in (145,146,147):
             m.set_param([voice],pid,1)
         for i in range(9):
             m.set_param([voice],94+i,send)
+            m.set_param([voice],103+i,1)
+            m.set_param([voice],10*i+6,1)
             m.set_param([voice],136+i,.72 if automate else 1)
             m.set_param([voice],112+2*i,5 if bend else 1)
             m.set_param([voice],113+2*i,100 if bend else 12)
@@ -42,15 +63,22 @@ def measure(m, voice, models, recipes=None):
                 # axes, pan, filter and compressor together on a busy block.
                 notes = BURSTS.get(block, ())
                 if block == 6:
-                    if restrike:
+                    if stress >= Stress.MIDI:
                         notes = (61,63,64,66) if expressive else BURSTS[2]
                     if expressive:
                         m.set_param([voice],133,-1)
                         m.set_param([voice],135,.6)
-                    if macros:
+                    if stress >= Stress.ALL_MACROS:
+                        m.set_param([voice],90,.85)
+                        m.set_param([voice],92,.3)
+                    if stress >= Stress.KIT_AXES:
                         for pid,x in enumerate((1.125,.875,1.25),145):
                             m.set_param([voice],pid,x)
                     for i in range(9):
+                        if stress >= Stress.MIXER:
+                            m.set_param([voice],94+i,.25)
+                            m.set_param([voice],103+i,.25)
+                            m.set_param([voice],10*i+6,.12)
                         m.set_param([voice],136+i,1.37)
                         for field,x in ((1,.72),(2,.36),(7,.65),(8,.98)):
                             m.set_param([voice], 10*i+field, x)
@@ -66,15 +94,7 @@ def measure(m, voice, models, recipes=None):
             m.render(voice)
             counts.append(m.instructions)
         m.count_instructions = False
-        label = f'auto {sound} send={send}' if automate else str([sound]*count)
-        if restrike:
-            label += ' + MIDI'
-        if bend:
-            label += ' + pitch'
-        if expressive:
-            label += ' + expression'
-        if macros:
-            label += ' + kit macros'
+        label = f'auto {sound} {stress.name.lower()}' if automate else str([sound]*count)
         row = (label, sum(counts)//len(counts), max(counts))
         results.append(row)
         if not automate:
@@ -93,12 +113,9 @@ def measure(m, voice, models, recipes=None):
         recipes = range(int(m.metadata['params'][0]['max'])+1) if recipes is None else recipes
         start = len(results)
         for i in recipes:
-            scene(i,4,True)
-            scene(i,4,True,.5)
-            scene(i,4,True,.5,True)
-            scene(i,4,True,.5,True,True)
-            scene(i,4,True,.5,True,True,True)
-            scene(i,4,True,.5,True,True,True,macros=True)
+            for stress in Stress:
+                if stress != Stress.STATIC:
+                    scene(i,4,stress)
         worst = max(results[start:],key=lambda row: row[2])
         print("  CPU worst of %d automation scenes: %s mean %d max %d" %
               (len(results)-start,*worst))

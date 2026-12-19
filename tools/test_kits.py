@@ -211,6 +211,11 @@ def check_character(data):
 
 def check_bank():
     from kits import PREVIEWS, SHOWCASE
+    # These positions are stored in user patches. Testing sets alone
+    # misses a permutation of the eight hybrid previews.
+    assert hashlib.sha256('\n'.join(PREVIEWS[:46]).encode()).hexdigest()==(
+        '9b370e1a90328786febe042eae26e7879606d6c27c071985e828dab9a700ad12'
+    ), '0.10 preview IDs changed'
     assert len(KITS)==46, f'expected 46 kits, found {len(KITS)}'
     old=[[name,KITS[name][0],SHOWCASE[name][2:]] for name in PREVIEWS[:38]]
     assert hashlib.sha256(json.dumps(old).encode()).hexdigest()==(

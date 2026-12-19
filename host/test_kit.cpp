@@ -22,8 +22,36 @@ static void CheckKitAxis() {
   CHECK(slots[8].c==.75f,"neutral restores latest local");
 }
 
+static void CheckFlamGaps() {
+  auto kit=std::make_unique<Kit>();
+  kit->expression.strokes=true;
+  auto& slot=kit->slots[4];
+  slot.a=slot.b=1;
+  for (int id=0;id<kNumRecipes;++id) {
+    const auto& r=kRecipes[id];
+    if (r.kind!=SourceKind::kGenerator || r.type!=SoundType::kClap) continue;
+    slot.sound=id;
+    for (float crowd:{0.f,.5f,1.f}) for (int velocity:{10,72,127}) {
+      kit->Reset();
+      slot.c=crowd;
+      kit->Hit(68,velocity);
+      float grace=0,main=0;
+      SlotBlock audio;
+      for (int block=0;block<140;++block) {
+        kit->RenderSlots(audio);
+        for (float x:audio[4]) {
+          if (block<20) grace+=x*x;
+          if (block>=103) main+=x*x; // 28 ms after the grace note
+        }
+      }
+      CHECK(grace>1e-7f && main>1e-7f,"flam main hit: %s Crowd %g velocity %d",r.name,crowd,velocity);
+    }
+  }
+}
+
 int main() {
   CheckKitAxis();
+  CheckFlamGaps();
   constexpr int keys[] = {0,0,1,1,2,3,3,4,4,5,5,6,7};
   for (int n=0;n<128;n++)
     CHECK(SlotFor(n)==(n>=60 && n<=72 ? keys[n-60] : 8), "note %d",n);

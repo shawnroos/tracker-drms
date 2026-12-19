@@ -59,6 +59,8 @@ class ClapGenerator {
     next_burst_ = 0;
   }
 
+  bool HasPendingBurst() const { return next_burst_ < bursts_; }
+
   void Update(float freq_hz, float q, float spacing_ms) {
     spacing_ = static_cast<int>(spacing_ms * 0.001f * plaits::kSampleRate);
     if (spacing_ < 1) spacing_ = 1;
@@ -68,7 +70,7 @@ class ClapGenerator {
 
   void Render(float* out, size_t size) {
     for (size_t i = 0; i < size; ++i) {
-      if (next_burst_ < bursts_ && count_ >= (next_burst_ == 0 ? 0 : spacing_)) {
+      if (HasPendingBurst() && count_ >= (next_burst_ == 0 ? 0 : spacing_)) {
         count_ = 0;
         burst_env_ = 1.0f;
         ++next_burst_;

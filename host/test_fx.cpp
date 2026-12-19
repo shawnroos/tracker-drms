@@ -6,11 +6,13 @@ float tone(float filter,float hz,float drive=0) {
   Channel c;
   Slot p;
   p.filter=filter;
-  c.Update(p,drive,true);
+  DriveCurve curve;
+  curve.Update(drive,1);
+  c.Update(p,1);
   double sum=0;
   for(int i=0;i<4410;++i) {
     float x=.35f*std::sin(i*(6.2831853f*hz/44100));
-    float y=c.Process(x);
+    float y=c.Process(x,curve);
     if(filter==.5f && drive==0) CHECK(x==y,"bypass");
     if(i>=2205) sum+=y*y;
   }
@@ -28,11 +30,11 @@ void CheckDriveOnHit(int sound) {
     samples.insert(samples.end(),block.begin(),block.end());
   }
   for(float amount:{.1f,.3f,.5f,.7f,.95f,1.f}) {
-    Channel c;
-    c.Update(Slot{},amount,true);
+    DriveCurve curve;
+    curve.Update(amount,1);
     double in=0,out=0;
     for(float x:samples) {
-      float y=c.Process(x);
+      float y=curve.Process(x,1);
       in+=x*x;
       out+=y*y;
     }
@@ -54,21 +56,20 @@ int main() {
   Channel c;
   Slot s;
   s.drive=0;
-  c.Update(s,1,true);
-  CHECK(c.Process(.7f)==.7f,"dry drive send");
+  c.Update(s,1);
+  DriveCurve tape,overdrive,fuzz;
+  fuzz.Update(1,1);
+  CHECK(c.Process(.7f,fuzz)==.7f,"dry drive send");
   for(float edge:{.33f,.66f}) {
     float ratio=tone(.5f,200,edge+.001f)/tone(.5f,200,edge-.001f);
     CHECK(std::fabs(20*std::log10(ratio))<1,"drive continuity");
   }
-  s.drive=1;
-  Channel tape,overdrive,fuzz;
-  tape.Update(s,.2f,true);
-  overdrive.Update(s,.5f,true);
-  fuzz.Update(s,1,true);
-  CHECK(tape.Process(.9f)>.5f && tape.Process(.9f)<.89f,"tape rounds peaks");
-  CHECK(std::fabs(overdrive.Process(.9f)-.35f)<.00001f,"overdrive plateau");
-  CHECK(std::fabs(fuzz.Process(.08f)-.25f)<.001f,"fuzz squares quiet signal");
-  CHECK(c.Process(-.36f)==-.36f,"negative bypass");
+  tape.Update(.2f,1);
+  overdrive.Update(.5f,1);
+  CHECK(tape.Process(.9f,1)>.5f && tape.Process(.9f,1)<.89f,"tape rounds peaks");
+  CHECK(std::fabs(overdrive.Process(.9f,1)-.35f)<.00001f,"overdrive plateau");
+  CHECK(std::fabs(fuzz.Process(.08f,1)-.25f)<.001f,"fuzz squares quiet signal");
+  CHECK(c.Process(-.36f,fuzz)==-.36f,"negative bypass");
   float previous=1;
   for(float amount:{.2f,.5f,.8f,1.f}) {
     Compressor comp;
@@ -129,6 +130,21 @@ int main() {
   CHECK(std::abs(master(1,1)[0][0]-hot[0][0])<1e-6f,"saturate after sum");
   in[0].fill(-.6f);
   CHECK(std::abs(master(1,1)[0][0]+hot[0][0])<1e-6f,"symmetric saturation");
+  // Two hard-panned drums must see the same smoothed drive on every
+  // block. A bypassed master must start moving on the first edit.
+  Mixer driveSweep;
+  std::array<Slot,9> pair{};
+  pair[0].pan=-1;
+  pair[1].pan=1;
+  SlotBlock same{};
+  same[0].fill(.65f);
+  same[1]=same[0];
+  driveSweep.Render(same,pair,0,0,1,a);
+  for(float target : {1.f,.25f,0.f}) {
+    driveSweep.Render(same,pair,target,0,1,b);
+    CHECK(b[0]==b[1] && b!=a,"shared drive slew");
+    a=b;
+  }
   Mixer sweep;
   sweep.Render(in,slots,0,0,1,a,0);
   sweep.Render(in,slots,0,0,1,b,1);
